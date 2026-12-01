@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {MultiscaleCamera,zoomDistance,MIN_DISTANCE_METRES,MAX_DISTANCE_METRES} from '../src/astronomy/multiscale-camera.ts';
 import {position,add} from '../src/astronomy/coordinates.ts';
-const pivot=position([10n**24n,-10n**24n,0n]);
+const pivot=position([10n**24n,-(10n**24n),0n]);
 const c=new MultiscaleCamera(pivot,[0,0,2],100);
 assert.ok(Math.abs(c.project(pivot,1)[2]+100)<1e-10);
 c.zoom(Math.log(.1));assert.ok(Math.abs(c.distanceMetres-10)<1e-10);
