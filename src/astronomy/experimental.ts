@@ -11,7 +11,13 @@ document.body.prepend(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=800000;
 const galaxy=new GalaxyRenderer(1477);
-scene.add(galaxy.points);
+scene.add(galaxy.glow,galaxy.points);
+const glowEnabled=document.querySelector<HTMLInputElement>('#glow-enabled')!;
+const glowStrength=document.querySelector<HTMLInputElement>('#glow-strength')!;
+const glowValue=document.querySelector<HTMLOutputElement>('#glow-value')!;
+function updateGlow(){glowValue.value=glowStrength.value+'%';glowStrength.disabled=!glowEnabled.checked;}
+for(const input of [glowEnabled,glowStrength])input.addEventListener('input',updateGlow);
+updateGlow();
 const graphics=document.querySelector<HTMLElement>('#graphics')!;
 const toggle=document.querySelector<HTMLButtonElement>('#graphics-toggle')!;
 const dustEnabled=document.querySelector<HTMLInputElement>('#dust-enabled')!;
@@ -65,4 +71,4 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 window.addEventListener('resize',resize);resize();reset();
-renderer.setAnimationLoop(()=>{controls.update();marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
+renderer.setAnimationLoop(()=>{controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
