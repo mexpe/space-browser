@@ -1,0 +1,53 @@
+import {Scene,PerspectiveCamera,WebGLRenderer,Raycaster,Vector2,Vector3,Mesh,SphereGeometry,MeshBasicMaterial} from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GalaxyRenderer} from './galaxy-renderer.ts';
+import {Catalog} from './catalog.ts';
+import {generateSystem} from './galaxy.ts';
+const scene=new Scene(),camera=new PerspectiveCamera(55,1,.1,1000000);
+const renderer=new WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=300000;
+const galaxy=new GalaxyRenderer(1477);
+scene.add(galaxy.points);
+const catalog=new Catalog(1477);
+const status=document.querySelector<HTMLDivElement>('#status')!;
+const focus=document.querySelector<HTMLButtonElement>('#focus')!;
+const marker=new Mesh(new SphereGeometry(1,12,8),new MeshBasicMaterial({color:0xffcc66,wireframe:true}));
+marker.visible=false;scene.add(marker);
+let selected=-1;
+function select(i:number){
+ const s=galaxy.stars[i];if(!s)return;
+ selected=i;
+ const {system,star}=generateSystem(catalog,s.region,s.system);
+ marker.position.fromBufferAttribute(galaxy.points.geometry.getAttribute('position'),i);
+ marker.visible=true;focus.disabled=false;
+ status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+system.id;
+}
+function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000);controls.update();}
+reset();
+status.textContent=galaxy.stars.length.toLocaleString()+' catalogued systems · Seed 1477';
+document.querySelector('#reset')!.addEventListener('click',reset);
+document.querySelector('#random')!.addEventListener('click',()=>select(Math.floor(Math.random()*galaxy.stars.length)));
+focus.addEventListener('click',()=>{
+ if(selected<0)return;
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ controls.target.copy(marker.position);camera.position.copy(marker.position).addScaledVector(direction,300);controls.update();
+});
+const ray=new Raycaster(),pointer=new Vector2(),start=new Vector2();
+let moved=false,active=new Set<number>();
+renderer.domElement.addEventListener('pointerdown',e=>{active.add(e.pointerId);if(active.size===1){start.set(e.clientX,e.clientY);moved=false;}else moved=true;});
+renderer.domElement.addEventListener('pointermove',e=>{if(active.has(e.pointerId)&&start.distanceTo(new Vector2(e.clientX,e.clientY))>6)moved=true;});
+renderer.domElement.addEventListener('pointercancel',e=>{active.delete(e.pointerId);moved=true;});
+renderer.domElement.addEventListener('pointerup',e=>{
+ active.delete(e.pointerId);if(moved||active.size)return;
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
+ ray.setFromCamera(pointer,camera);
+ ray.params.Points!.threshold=Math.max(2,camera.position.distanceTo(controls.target)*.004);
+ const hit=ray.intersectObject(galaxy.points)[0];if(hit?.index!==undefined)select(hit.index);
+});
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+window.addEventListener('resize',resize);resize();
+renderer.setAnimationLoop(()=>{controls.update();marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
