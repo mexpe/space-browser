@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {cosmicCatalog,cosmicGalaxy,COSMIC_GALAXY_COUNT,homeGalaxy} from '../src/astronomy/cosmic-catalog.ts';
+import {Catalog} from '../src/astronomy/catalog.ts';
+const galaxies=cosmicCatalog(1477);
+assert.equal(galaxies.length,COSMIC_GALAXY_COUNT);
+assert.equal(new Set(galaxies.map(g=>g.id)).size,galaxies.length);
+assert.equal(new Set(galaxies.map(g=>g.morphology)).size,5);
+assert.deepEqual(galaxies,cosmicCatalog(1477));
+assert.equal(homeGalaxy(new Catalog(1477)).id,galaxies[0].id);
+assert.ok(galaxies.every(g=>g.radiusLY>=5000&&g.radiusLY<=100000));
+assert.notEqual(cosmicGalaxy(1477,1).id,cosmicGalaxy(1478,1).id);
+assert.throws(()=>cosmicGalaxy(1477,-1),RangeError);
+assert.throws(()=>cosmicGalaxy(1477,COSMIC_GALAXY_COUNT),RangeError);

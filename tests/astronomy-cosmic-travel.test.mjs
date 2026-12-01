@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {Catalog} from '../src/astronomy/catalog.ts';
+import {spatialCosmicCatalog} from '../src/astronomy/cosmic-positions.ts';
+import {generateSystem} from '../src/astronomy/galaxy.ts';
+import {sampleGalaxy} from '../src/astronomy/galaxy-view.ts';
+import {add,absolute} from '../src/astronomy/coordinates.ts';
+const seed=1477,g=spatialCosmicCatalog(seed)[42],c=new Catalog(seed);
+const s=generateSystem(c,0,0,g.morphology,g);
+const sample=sampleGalaxy(seed,128,g.morphology,g)[0];
+assert.equal(sample.id,s.system.id);
+assert.ok(s.system.id.startsWith(g.id+'/'));
+const a=absolute(c.frame(s.system.id)),b=add(g.origin,sample.position);
+for(let i=0;i<3;i++)assert.ok(a.metres[i]-b.metres[i]<=1n&&a.metres[i]-b.metres[i]>=-1n);
+assert.deepEqual(sample,sampleGalaxy(seed,128,g.morphology,g)[0]);
