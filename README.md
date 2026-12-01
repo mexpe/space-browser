@@ -119,3 +119,21 @@ Browser reruns require a fresh Chromium process/profile: reused headless CDP inp
 Canvas interaction now explicitly returns keyboard focus to the navigation surface (without scrolling), so closing Settings does not leave rotation keys trapped on the focused gear/Close button. The browser check also verifies keyboard rotation-session activation/deactivation after using Settings.
 
 The screen-space regression also exposed an inherited sign error in free-camera touch roll: positive screen-clockwise twist had been passed as negative camera-local roll. The mapping now uses positive local roll, verified by the projected motion of a reference point in both normal and inverted orientations and by native emulated touch. Tilt and pinch mappings are unchanged.
+
+## V0.1.7 · Procedural Nebulae
+
+Nebulae are deterministic clouds of soft particles distributed in world space. A separate seed stream samples the existing multiscale density field and creates broad, bent, branched and filamentary structures. Every particle has a stable ID and belongs to one half-open streaming chunk. A bounded cache holds 96 generator cells. Coordinates are stored relative to each chunk for rendering and are rebased with the existing floating origin.
+
+Each loaded chunk has at most one instanced billboard batch sharing a transparent shader. Additive blending makes the contribution independent of draw order. Opaque geometry occludes the dust through depth testing. Soft edges, low peak alpha and a 72 CSS pixel radius cap limit overdraw and preserve ship readability. Density and profile select deterministic prefixes of the same sample. Disabling the effect or setting density or opacity to zero releases its batches and skips generation. The shader and batches are excluded from pivot picking.
+
+| Profile | Maximum particles per chunk | Maximum active particles | Active at default density, at most |
+| --- | ---: | ---: | ---: |
+| Eco | 32 | 224 | 119 |
+| Balanced | 80 | 2,160 | 1,188 |
+| Ultra | 144 | 9,216 | 5,056 |
+
+Graphics → Nebulae exposes visibility, density, opacity and Natural/Monochrome colors. Defaults are enabled, 55% density, 30% opacity and Natural colors. These controls apply live. The geographic generator, traffic simulation, celestial bodies, trails and camera are independent of this visual layer.
+
+Particle ownership is continuous across chunk borders while both chunks are loaded. At the outer streaming boundary batches appear and disappear as chunks are loaded and unloaded. This is a soft particle approximation of dust, with depth tested at the billboard centre. The profile caps bound particle counts, not frame time.
+
+Run `npm test` for deterministic generation, spatial sampling, ownership, rebase, profile and disposal checks. For the WebGL fixture, run `node tests/browser/nebulae.cdp.mjs` against Chromium CDP and Vite. Set `CDP_URL` and `NEBULA_TEST_URL` if using nondefault endpoints. The fixture checks pixel output and visibility from inside and outside the cloud in all three profiles at desktop and emulated mobile sizes. Physical Android, representative FPS and visual quality in dense live scenes were outside these checks.
