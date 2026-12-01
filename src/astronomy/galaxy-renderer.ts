@@ -1,4 +1,4 @@
-import type {GalaxyMorphology} from './galaxy.ts';
+import type {GalaxyMorphology,generateGalaxy} from './galaxy.ts';
 import {BufferGeometry,Float32BufferAttribute,Points,ShaderMaterial,AdditiveBlending,Color} from 'three';
 import {sampleGalaxy,projectStars,type StarSample} from './galaxy-view.ts';
 import {ZERO,LIGHT_YEAR,type Position} from './coordinates.ts';
@@ -9,14 +9,14 @@ export class GalaxyRenderer {
  readonly stars:StarSample[];
  readonly glow:Points<BufferGeometry,ShaderMaterial>;
  readonly points:Points<BufferGeometry,ShaderMaterial>;
- constructor(seed:number,stride=1,morphology:GalaxyMorphology='spiral'){
-  this.stars=sampleGalaxy(seed,stride,morphology);
+ constructor(seed:number,stride=1,morphology:GalaxyMorphology='spiral',destination?:Parameters<typeof generateGalaxy>[2]){
+  this.stars=sampleGalaxy(seed,stride,morphology,destination);
   const geometry=new BufferGeometry();
   geometry.setAttribute('position',new Float32BufferAttribute(projectStars(this.stars),3));
   const colors=new Float32Array(this.stars.length*3);
   const brightness=new Float32Array(this.stars.length);
   const opacity=new Float32Array(this.stars.length),sizes=new Float32Array(this.stars.length);
-  const galaxyId='universe/'+seed+'/galaxy/'+(morphology==='spiral'?'0':morphology);
+  const galaxyId=destination&&destination.index!==0?'universe/'+seed+'/galaxy/'+destination.index:'universe/'+seed+'/galaxy/'+(morphology==='spiral'?'0':morphology);
   const densities=new Float32Array(this.stars.length);
   const coreWeights=new Float32Array(this.stars.length),edgeWeights=new Float32Array(this.stars.length);
   const positions=geometry.getAttribute('position');
