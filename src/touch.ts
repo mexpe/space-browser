@@ -15,9 +15,9 @@ export function installTouch(canvas:HTMLCanvasElement,apply:(delta:ReturnType<ty
  function flush(){const next=snapshot(),delta=gestureDelta(baseline,next);if(next.length===2){const dy=(next[0].y+next[1].y-tiltBaseline[0].y-tiltBaseline[1].y)/2;delta.tilt=Math.abs(dy)>3?dy*.2:0;if(delta.tilt!==0)tiltBaseline=next.map(p=>({...p}));}if(Math.hypot(delta.panX,delta.panY)>2||delta.ratio!==1||delta.yaw!==0||delta.tilt!==0){apply(delta);baseline=next;}}
  canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!points.has(e.pointerId))return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===1){flush();return;}if(!pending){pending=true;const generation=epoch;schedule(()=>{if(generation!==epoch)return;pending=false;flush();});}});
 
- const end=(e:PointerEvent)=>{if(!points.delete(e.pointerId))return;epoch++;pending=false;baseline=snapshot();tiltBaseline=snapshot();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};
+ const end=(e:PointerEvent)=>{if(!points.delete(e.pointerId))return;epoch++;pending=false;baseline=snapshot();tiltBaseline=snapshot();begin(baseline);if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};
  canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);
- return ()=>{epoch++;pending=false;for(const id of points.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);points.clear();baseline=[];tiltBaseline=[];};
+ return ()=>{epoch++;pending=false;for(const id of points.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);points.clear();baseline=[];tiltBaseline=[];begin([]);};
 }
 // Convert screen-space gesture to orbit target input (mouse mapping is separate).
 export function touchCameraDelta(gesture:ReturnType<typeof gestureDelta>){return {panX:-gesture.panX,panY:-gesture.panY,yaw:gesture.yaw};}
