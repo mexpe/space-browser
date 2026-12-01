@@ -4,7 +4,7 @@ import {renderVector,LIGHT_YEAR} from './coordinates.ts';
 import {objectSeed} from './catalog.ts';
 export function createCosmicRenderer(seed:number){
  const positions:number[]=[],sizes:number[]=[],angles:number[]=[],kinds:number[]=[];
- for(const g of spatialCosmicCatalog(seed).slice(1)){
+ for(const g of spatialCosmicCatalog(seed)){
   const v=new Vector3(...renderVector(g.origin,Number(LIGHT_YEAR)));
   positions.push(...v.toArray());
   sizes.push(g.radiusLY);
@@ -13,8 +13,10 @@ export function createCosmicRenderer(seed:number){
  }
  const geometry=new BufferGeometry();
  for(const [name,data,size] of [['position',positions,3],['radiusLY',sizes,1],['angle',angles,1],['kind',kinds,1]] as const)geometry.setAttribute(name,new Float32BufferAttribute(data,size));
- const material=new ShaderMaterial({uniforms:{height:{value:1},observer:{value:new Vector3()}},vertexShader:`
- attribute float radiusLY,angle,kind;
+ geometry.setAttribute('galaxyIndex',new Float32BufferAttribute(positions.filter((_,i)=>i%3===0).map((_,i)=>i),1));
+ const material=new ShaderMaterial({uniforms:{height:{value:1},observer:{value:new Vector3()},activeGalaxy:{value:0}},vertexShader:`
+ attribute float radiusLY,angle,kind,galaxyIndex;
+ uniform float activeGalaxy;
  uniform vec3 observer;
  uniform float height;
  varying float vAngle,vKind,vLight;
@@ -25,6 +27,7 @@ export function createCosmicRenderer(seed:number){
  float angularSize=2.*atan(radiusLY/d);
  vec4 p=modelViewMatrix*vec4(delta/d*900000.,1.);
  gl_Position=projectionMatrix*p;
+ if(abs(galaxyIndex-activeGalaxy)<.5){gl_Position=vec4(2.,2.,2.,1.);}
  gl_PointSize=clamp(angularSize*height*projectionMatrix[1][1]*.5,1.5,48.);
  }`,fragmentShader:`
  varying float vAngle,vKind,vLight;
@@ -41,5 +44,5 @@ export function createCosmicRenderer(seed:number){
  gl_FragColor=vec4(c,(core*.7+disk*.35)*vLight*(1.-r));
  }`,transparent:true,depthWrite:false,blending:AdditiveBlending});
  const points=new Points(geometry,material);points.frustumCulled=false;points.renderOrder=-10;
- return {points,update(cameraPosition:Vector3,height:number,observerLY:Vector3=cameraPosition){points.position.copy(cameraPosition);material.uniforms.observer.value.copy(observerLY);material.uniforms.height.value=height;},dispose(){points.removeFromParent();geometry.dispose();material.dispose();}};
+ return {points,setActive(index:number){material.uniforms.activeGalaxy.value=index;},update(cameraPosition:Vector3,height:number,observerLY:Vector3=cameraPosition){points.position.copy(cameraPosition);material.uniforms.observer.value.copy(observerLY);material.uniforms.height.value=height;},dispose(){points.removeFromParent();geometry.dispose();material.dispose();}};
 }
