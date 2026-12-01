@@ -32,6 +32,23 @@ function updateDust(){
 toggle.addEventListener('click',()=>{graphics.hidden=!graphics.hidden;toggle.setAttribute('aria-expanded',String(!graphics.hidden));});
 for(const input of [dustEnabled,dustStrength,dustDebug])input.addEventListener('input',updateDust);
 updateDust();
+const appearanceIds=['star-size','saturation','exposure','core-boost','edge-fade'];
+const appearanceInputs=appearanceIds.map(id=>document.querySelector<HTMLInputElement>('#'+id)!);
+function updateAppearance(){
+ const values=appearanceInputs.map((input,i)=>{
+ document.querySelector<HTMLOutputElement>('#'+appearanceIds[i]+'-value')!.value=input.value;
+ return Number(input.value);
+ });
+ galaxy.setAppearance(values[0],values[1]/100,values[2]/100,values[3]/100,values[4]/100);
+}
+for(const input of appearanceInputs)input.addEventListener('input',updateAppearance);
+document.querySelector('#settings-reset')!.addEventListener('click',()=>{
+ for(const input of appearanceInputs)input.value=input.defaultValue;
+ for(const input of [dustEnabled,dustDebug,glowEnabled])input.checked=input.defaultChecked;
+ for(const input of [dustStrength,glowStrength])input.value=input.defaultValue;
+ updateAppearance();updateDust();updateGlow();
+});
+updateAppearance();
 const catalog=new Catalog(1477);
 const status=document.querySelector<HTMLDivElement>('#status')!;
 const focus=document.querySelector<HTMLButtonElement>('#focus')!;
