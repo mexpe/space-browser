@@ -1,3 +1,4 @@
+import {orbitalPeriod,orbitalPosition} from './orbits.ts';
 import {objectSeed} from './catalog.ts';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
 export type PlanetKind='rocky'|'super-earth'|'gas-giant'|'ice-giant';
@@ -19,7 +20,9 @@ export function planetarySystem(id:string){
   const radiusEarth=kind==='rocky'||kind==='super-earth'?massEarth**.27:kind==='ice-giant'?3+2*v:9+3*v;
   const albedo=kind==='rocky'?.3:kind==='super-earth'?.35:.45;
   const equilibriumK=278.3*primary.luminositySolar**.25*(1-albedo)**.25/Math.sqrt(a);
-  planets.push({id:id+'/planet/'+i,kind,massEarth,radiusEarth,densityKgM3:5514*massEarth/radiusEarth**3,semiMajorAU:a,equilibriumK,albedo});
+  const eccentricity=Math.max(0,Math.min(.2*random(i+'/eccentricity'),1-inner/a,outer/a-1));
+  const orbit={semiMajorAU:a,eccentricity,inclination:random(i+'/inclination')*.12,ascendingNode:random(i+'/node')*2*Math.PI,argumentOfPeriapsis:random(i+'/periapsis')*2*Math.PI,meanAnomaly:random(i+'/phase')*2*Math.PI,periodSeconds:orbitalPeriod(a,primary.massSolar)};
+  planets.push({orbit,epochPositionAU:orbitalPosition(orbit,0),id:id+'/planet/'+i,kind,massEarth,radiusEarth,densityKgM3:5514*massEarth/radiusEarth**3,semiMajorAU:a,equilibriumK,albedo});
   a*=1.8+random(i+'/spacing')*.9;
  }
  return {hostId:m.stars[0].id,innerAU:inner,outerAU:outer,frostLineAU:frost,planets};
