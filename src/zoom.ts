@@ -1,5 +1,5 @@
 import {panOffset} from './orbit.ts';
-export const MIN_ZOOM=.1, MAX_ZOOM=160;
+export const MIN_ZOOM=.0005, MAX_ZOOM=160;
 export const clampZoom=(value:number)=>Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,value));
 export const sliderToZoom=(value:number)=>MIN_ZOOM*(MAX_ZOOM/MIN_ZOOM)**Math.max(0,Math.min(1,value));
 export const zoomToSlider=(zoom:number)=>Math.log(clampZoom(zoom)/MIN_ZOOM)/Math.log(MAX_ZOOM/MIN_ZOOM);

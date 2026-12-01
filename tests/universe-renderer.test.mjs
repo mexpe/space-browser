@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';
+import {createChunkState,generateChunk} from '../src/universe.ts';
+import {renderChunk} from '../src/universe-renderer.ts';
+const config={seed:1477,asteroidDensity:1,stationDensity:1},state=createChunkState(generateChunk(config,[0,0,0]),42),a=renderChunk(state),b=renderChunk(state);
+a.place([20000,-20000,0]);assert.deepEqual(a.group.position.toArray(),[-20000,20000,0]);const aMesh=a.group.children.find(c=>c.isInstancedMesh),bMesh=b.group.children.find(c=>c.isInstancedMesh);assert.equal(aMesh.geometry,bMesh.geometry);let instanceDisposed=false,geometryDisposed=false,pointsDisposed=false;aMesh.addEventListener('dispose',()=>instanceDisposed=true);aMesh.geometry.addEventListener('dispose',()=>geometryDisposed=true);a.ships.points.geometry.addEventListener('dispose',()=>pointsDisposed=true);a.dispose();assert.ok(instanceDisposed&&pointsDisposed&&!geometryDisposed);b.dispose();console.log('PASS shared GPU geometry, relative chunk placement and unload disposal');
