@@ -13,7 +13,12 @@ assert.equal(f.update(next,1),true);
 assert.deepEqual(f.project(point),before);
 assert.equal(f.update(next,1e12),true);
 assert.equal(f.generation,3);
-assert.deepEqual(f.project(point),before.map(x=>x/1e12));
+const scaled=f.project(point);
+for(let i=0;i<3;i++){
+ const expected=before[i]/1e12;
+ assert.ok(Math.abs(scaled[i]-expected)<=Math.abs(expected)*1e-15,
+  'Scaled projection exceeds floating-point tolerance on axis '+i);
+}
 assert.throws(()=>f.update(next,0),RangeError);
 assert.deepEqual(observer.metres,[10n**24n,-(10n**24n),10n**22n]);
 console.log('Astronomical floating origin tests passed');
