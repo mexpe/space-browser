@@ -59,10 +59,10 @@ let selected=-1;
 function select(i:number){
  const s=galaxy.stars[i];if(!s)return;
  selected=i;
- const {system,star}=generateSystem(catalog,s.region,s.system,morphology);
+ const {system,star,physics}=generateSystem(catalog,s.region,s.system,morphology);
  marker.position.fromBufferAttribute(galaxy.points.geometry.getAttribute('position'),i);
  marker.visible=true;focus.disabled=false;
- status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+system.id;
+ status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+physics.spectralClass+' V · '+physics.temperature.toFixed(0)+' K · '+physics.massSolar.toFixed(2)+' M☉ · '+physics.luminositySolar.toFixed(3)+' L☉ · HZ '+physics.habitableInnerAU.toFixed(2)+'–'+physics.habitableOuterAU.toFixed(2)+' AU · '+system.id;
 }
 function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000).normalize().multiplyScalar(overviewDistance(innerWidth/innerHeight));controls.update();}
 reset();
