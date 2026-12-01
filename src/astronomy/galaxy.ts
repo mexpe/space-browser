@@ -1,5 +1,5 @@
 import {Catalog,objectSeed,type AstronomicalObject} from './catalog.ts';
-import {LIGHT_YEAR,ZERO,position} from './coordinates.ts';
+import {LIGHT_YEAR,ZERO,position,subtract} from './coordinates.ts';
 export const REGION_COUNT=512;
 export const SYSTEMS_PER_REGION=128;
 export const GALAXY_RADIUS_LY=50000;
@@ -14,25 +14,57 @@ function ensure(c:Catalog,kind:'galaxy'|'region'|'system'|'star',parent:string,k
 export function generateGalaxy(c:Catalog){
  return ensure(c,'galaxy',c.root.id,'0',ZERO,BigInt(GALAXY_RADIUS_LY)*LIGHT_YEAR);
 }
+// Regions are radial/angular strata, not physical star clusters.
+const TAU=Math.PI*2;
+const RINGS=16, SLICES=32;
+function spiral(radius:number){return 2.6*Math.log(Math.max(radius,2500)/4500);}
 export function regionPosition(galaxyId:string,i:number){
  index(i,REGION_COUNT);
- const r=random(objectSeed(galaxyId+'/region/'+i));
- const core=i<64;
- const radius=core?4500*Math.sqrt(r()):4500+43000*Math.sqrt(r());
- const arm=i%4;
- const theta=core?r()*Math.PI*2:arm*Math.PI/2+2.6*Math.log(radius/4500)+(r()-.5)*.48;
- const height=(r()+r()+r()-1.5)*(core?4000:1100);
- return position([ly(radius*Math.cos(theta)),ly(height),ly(radius*Math.sin(theta))]);
+ const ring=Math.floor(i/SLICES),slice=i%SLICES;
+ const radius=48000*Math.sqrt((ring+.5)/RINGS);
+ const theta=TAU*(slice+.5)/SLICES+spiral(radius)+(objectSeed(galaxyId)/4294967296)*TAU;
+ return position([ly(radius*Math.cos(theta)),0n,ly(radius*Math.sin(theta))]);
 }
 export function generateRegion(c:Catalog,i:number){
  const g=generateGalaxy(c);
- return ensure(c,'region',g.id,String(i),regionPosition(g.id,i),1500n*LIGHT_YEAR);
+ return ensure(c,'region',g.id,String(i),regionPosition(g.id,i),16000n*LIGHT_YEAR);
 }
 export function systemPosition(regionId:string,i:number){
  index(i,SYSTEMS_PER_REGION);
+ const split=regionId.lastIndexOf('/region/');
+ const galaxyId=regionId.slice(0,split),region=Number(regionId.slice(split+8));
+ index(region,REGION_COUNT);
  const r=random(objectSeed(regionId+'/system/'+i));
- const radius=1400*Math.cbrt(r()), z=2*r()-1, theta=2*Math.PI*r(), plane=Math.sqrt(1-z*z);
- return position([ly(radius*plane*Math.cos(theta)),ly(radius*z*.35),ly(radius*plane*Math.sin(theta))]);
+ const ring=Math.floor(region/SLICES),slice=region%SLICES;
+ const phase=objectSeed(galaxyId)/4294967296*TAU;
+ // Stratified sampling with a continuous spiral density field.
+ let radius=0,theta=0;
+ for(let attempt=0;attempt<64;attempt++){
+  radius=48000*Math.sqrt((ring+r())/RINGS);
+  const a=TAU*(slice+r())/SLICES;
+  theta=a+spiral(radius)+phase;
+  const arm=Math.cos(4*a+.45*Math.sin(radius/3800)+.25*Math.sin(theta*3));
+  const density=.12+.88*Math.pow((1+arm)/2,3);
+  if(r()<density)break;
+ }
+ // Equal counts per stratum would flatten the density field. Move most
+ // disk samples toward the nearest arm, retaining a diffuse interarm population.
+ if(r()<.76){
+  const a=theta-spiral(radius)-phase;
+  const nearest=Math.round(a/(TAU/4))*(TAU/4);
+  theta=nearest+spiral(radius)+phase+.12*Math.sin(radius/3800)+.07*Math.sin(a*3)+(r()+r()+r()-1.5)*.42;
+ }
+ let height=(r()+r()+r()-1.5)*(450+radius*.018);
+ const component=r();
+ if(component<.12){
+  radius=6500*Math.pow(r(),1.7);theta=TAU*r();
+  height=(r()+r()+r()-1.5)*3500;
+ }else if(component<.15){
+  radius=45000*Math.cbrt(r());theta=TAU*r();
+  height=(r()*2-1)*Math.sqrt(48000**2-radius**2)*.55;
+ }
+ const absolute=position([ly(radius*Math.cos(theta)),ly(height),ly(radius*Math.sin(theta))]);
+ return subtract(absolute,regionPosition(galaxyId,region));
 }
 export function generateSystem(c:Catalog,regionIndex:number,systemIndex:number){
  index(systemIndex,SYSTEMS_PER_REGION);
