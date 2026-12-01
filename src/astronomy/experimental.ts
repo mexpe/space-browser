@@ -63,6 +63,9 @@ const focus=document.querySelector<HTMLButtonElement>('#focus')!;
 const marker=new Mesh(new SphereGeometry(1,12,8),new MeshBasicMaterial({color:0xffcc66,wireframe:true}));
 marker.visible=false;scene.add(marker);
 let selected=-1;
+const cosmicObserver=new Vector3();
+const systemOriginLY=new Vector3();
+const AU_TO_LY=149597870700/9460730472580800;
 let local:ReturnType<typeof createSystemView>|null=null;
 let epoch=0,simulationTime=0;
 const speed=document.querySelector<HTMLInputElement>('#system-speed')!;
@@ -73,7 +76,7 @@ const enter=document.createElement('button');enter.textContent='Enter system';en
 const target=document.createElement('select');target.hidden=true;enter.after(target);
 let tracked=-1;const last=new Vector3();
 function leave(){if(!local)return;local.dispose();local=null;galaxy.points.visible=true;galaxy.glow.visible=true;marker.visible=selected>=0;enter.textContent='Enter system';target.hidden=true;controls.minDistance=2;reset();if(selected>=0)select(selected);}
-enter.onclick=()=>{if(local){leave();return;}const s=galaxy.stars[selected];if(!s)return;local=createSystemView(generateSystem(catalog,s.region,s.system,morphology).system.id);scene.add(local.group);galaxy.points.visible=false;galaxy.glow.visible=false;marker.visible=false;details.hidden=true;enter.textContent='Back to galaxy';target.replaceChildren(new Option('System overview','-1'),...local.targets.map((x,i)=>new Option(x.label,String(i))));target.hidden=false;tracked=-1;epoch=performance.now();simulationTime=0;controls.minDistance=.02;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);controls.update();};
+enter.onclick=()=>{if(local){leave();return;}const s=galaxy.stars[selected];if(!s)return;systemOriginLY.copy(marker.position);local=createSystemView(generateSystem(catalog,s.region,s.system,morphology).system.id);scene.add(local.group);galaxy.points.visible=false;galaxy.glow.visible=false;marker.visible=false;details.hidden=true;enter.textContent='Back to galaxy';target.replaceChildren(new Option('System overview','-1'),...local.targets.map((x,i)=>new Option(x.label,String(i))));target.hidden=false;tracked=-1;epoch=performance.now();simulationTime=0;controls.minDistance=.02;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);controls.update();};
 target.onchange=()=>{if(!local)return;tracked=Number(target.value);if(tracked<0){controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);}else{local.targets[tracked].mesh.getWorldPosition(last);controls.target.copy(last);camera.position.copy(last).add(new Vector3(0,2,3));}controls.update();};
 function select(i:number){
  const s=galaxy.stars[i];if(!s)return;
@@ -125,4 +128,4 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 window.addEventListener('resize',resize);resize();reset();
-renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmic.update(camera.position,renderer.domElement.height);if(local)galaxy.glow.visible=false;renderer.render(scene,camera);});
+renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local)cosmicObserver.multiplyScalar(AU_TO_LY/20).add(systemOriginLY);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);if(local)galaxy.glow.visible=false;renderer.render(scene,camera);});
