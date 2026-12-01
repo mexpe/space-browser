@@ -2,16 +2,55 @@ import {Scene,PerspectiveCamera,WebGLRenderer,Raycaster,Vector2,Vector3,Mesh,Sph
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GalaxyRenderer} from './galaxy-renderer.ts';
 import {Catalog} from './catalog.ts';
-import {generateSystem} from './galaxy.ts';
+import {generateSystem,type GalaxyMorphology} from './galaxy.ts';
+import {overviewDistance} from './galactic-appearance.ts';
 const scene=new Scene(),camera=new PerspectiveCamera(55,1,.1,1000000);
 const renderer=new WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=300000;
-const galaxy=new GalaxyRenderer(1477);
-scene.add(galaxy.points);
-const catalog=new Catalog(1477);
+controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=800000;
+let morphology:GalaxyMorphology='spiral';
+let galaxy=new GalaxyRenderer(1477);
+scene.add(galaxy.glow,galaxy.points);
+const glowEnabled=document.querySelector<HTMLInputElement>('#glow-enabled')!;
+const glowStrength=document.querySelector<HTMLInputElement>('#glow-strength')!;
+const glowValue=document.querySelector<HTMLOutputElement>('#glow-value')!;
+function updateGlow(){glowValue.value=glowStrength.value+'%';glowStrength.disabled=!glowEnabled.checked;}
+for(const input of [glowEnabled,glowStrength])input.addEventListener('input',updateGlow);
+updateGlow();
+const graphics=document.querySelector<HTMLElement>('#graphics')!;
+const toggle=document.querySelector<HTMLButtonElement>('#graphics-toggle')!;
+const dustEnabled=document.querySelector<HTMLInputElement>('#dust-enabled')!;
+const dustStrength=document.querySelector<HTMLInputElement>('#dust-strength')!;
+const dustDebug=document.querySelector<HTMLInputElement>('#dust-debug')!;
+const dustValue=document.querySelector<HTMLOutputElement>('#dust-value')!;
+function updateDust(){
+ dustValue.value=dustStrength.value+'%';
+ dustStrength.disabled=!dustEnabled.checked;
+ galaxy.setDust(dustEnabled.checked,Number(dustStrength.value)/100,dustDebug.checked);
+}
+toggle.addEventListener('click',()=>{graphics.hidden=!graphics.hidden;toggle.setAttribute('aria-expanded',String(!graphics.hidden));});
+for(const input of [dustEnabled,dustStrength,dustDebug])input.addEventListener('input',updateDust);
+updateDust();
+const appearanceIds=['star-size','saturation','exposure','core-boost','edge-fade'];
+const appearanceInputs=appearanceIds.map(id=>document.querySelector<HTMLInputElement>('#'+id)!);
+function updateAppearance(){
+ const values=appearanceInputs.map((input,i)=>{
+ document.querySelector<HTMLOutputElement>('#'+appearanceIds[i]+'-value')!.value=input.value;
+ return Number(input.value);
+ });
+ galaxy.setAppearance(values[0],values[1]/100,values[2]/100,values[3]/100,values[4]/100);
+}
+for(const input of appearanceInputs)input.addEventListener('input',updateAppearance);
+document.querySelector('#settings-reset')!.addEventListener('click',()=>{
+ for(const input of appearanceInputs)input.value=input.defaultValue;
+ for(const input of [dustEnabled,dustDebug,glowEnabled])input.checked=input.defaultChecked;
+ for(const input of [dustStrength,glowStrength])input.value=input.defaultValue;
+ updateAppearance();updateDust();updateGlow();
+});
+updateAppearance();
+let catalog=new Catalog(1477);
 const status=document.querySelector<HTMLDivElement>('#status')!;
 const focus=document.querySelector<HTMLButtonElement>('#focus')!;
 const marker=new Mesh(new SphereGeometry(1,12,8),new MeshBasicMaterial({color:0xffcc66,wireframe:true}));
@@ -20,12 +59,12 @@ let selected=-1;
 function select(i:number){
  const s=galaxy.stars[i];if(!s)return;
  selected=i;
- const {system,star}=generateSystem(catalog,s.region,s.system);
+ const {system,star}=generateSystem(catalog,s.region,s.system,morphology);
  marker.position.fromBufferAttribute(galaxy.points.geometry.getAttribute('position'),i);
  marker.visible=true;focus.disabled=false;
  status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+system.id;
 }
-function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000);controls.update();}
+function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000).normalize().multiplyScalar(overviewDistance(innerWidth/innerHeight));controls.update();}
 reset();
 status.textContent=galaxy.stars.length.toLocaleString()+' catalogued systems · Seed 1477';
 document.querySelector('#reset')!.addEventListener('click',reset);
@@ -34,6 +73,15 @@ focus.addEventListener('click',()=>{
  if(selected<0)return;
  const direction=camera.position.clone().sub(controls.target).normalize();
  controls.target.copy(marker.position);camera.position.copy(marker.position).addScaledVector(direction,300);controls.update();
+});
+const morphologySelect=document.querySelector<HTMLSelectElement>('#morphology')!;
+morphologySelect.addEventListener('change',()=>{
+ morphology=morphologySelect.value as GalaxyMorphology;
+ const next=new GalaxyRenderer(1477,1,morphology);
+ galaxy.dispose();galaxy=next;scene.add(galaxy.glow,galaxy.points);
+ catalog=new Catalog(1477);selected=-1;marker.visible=false;focus.disabled=true;
+ updateAppearance();updateDust();updateGlow();reset();
+ status.textContent=galaxy.stars.length.toLocaleString()+' catalogued systems · '+morphology+' · Seed 1477';
 });
 const ray=new Raycaster(),pointer=new Vector2(),start=new Vector2();
 let moved=false,active=new Set<number>();
@@ -49,5 +97,5 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const hit=ray.intersectObject(galaxy.points)[0];if(hit?.index!==undefined)select(hit.index);
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
-window.addEventListener('resize',resize);resize();
-renderer.setAnimationLoop(()=>{controls.update();marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
+window.addEventListener('resize',resize);resize();reset();
+renderer.setAnimationLoop(()=>{controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
