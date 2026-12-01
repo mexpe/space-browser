@@ -71,7 +71,7 @@ const marker=new Mesh(new SphereGeometry(1,12,8),new MeshBasicMaterial({color:0x
 marker.visible=false;scene.add(marker);
 let selected=-1;
 let universe=false,cosmicTarget=0;
-function setUniverse(enabled:boolean){universe=enabled;cosmic.setActive(enabled?-1:destination.index);galaxy.points.visible=!enabled;marker.visible=!enabled&&selected>=0;camera.far=enabled?200000000:1000000;camera.updateProjectionMatrix();}
+function setUniverse(enabled:boolean){universe=enabled;cosmic.setActive(enabled?-1:destination.index);enter.disabled=enabled||selected<0;galaxy.points.visible=!enabled;marker.visible=!enabled&&selected>=0;camera.far=enabled?200000000:1000000;camera.updateProjectionMatrix();}
 const cosmicObserver=new Vector3();
 const systemOriginLY=new Vector3();
 const AU_TO_LY=149597870700/9460730472580800;
@@ -84,10 +84,11 @@ document.querySelector('#settings-reset')!.addEventListener('click',()=>{speed.v
 const enter=document.createElement('button');enter.textContent='Enter system';enter.disabled=true;focus.after(enter);
 const target=document.createElement('select');target.hidden=true;enter.after(target);
 let tracked=-1;const last=new Vector3();
-function leave(){if(!local)return;local.dispose();local=null;galaxy.points.visible=true;galaxy.glow.visible=true;marker.visible=selected>=0;enter.textContent='Enter system';target.hidden=true;controls.minDistance=2;reset();if(selected>=0)select(selected);}
-enter.onclick=()=>{if(universe)return;if(local){leave();return;}const s=galaxy.stars[selected];if(!s)return;systemOriginLY.copy(marker.position);local=createSystemView(generateSystem(catalog,s.region,s.system,morphology,destination).system.id);scene.add(local.group);galaxy.points.visible=false;galaxy.glow.visible=false;marker.visible=false;details.hidden=true;enter.textContent='Back to galaxy';target.replaceChildren(new Option('System overview','-1'),...local.targets.map((x,i)=>new Option(x.label,String(i))));target.hidden=false;tracked=-1;epoch=performance.now();simulationTime=0;controls.minDistance=.02;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);controls.update();};
+function leave(){if(!local)return;local.dispose();local=null;galaxy.points.visible=true;galaxy.glow.visible=true;marker.visible=selected>=0;enter.textContent='Enter system';target.hidden=true;controls.minDistance=2;controls.maxDistance=150000000;reset();if(selected>=0)select(selected);}
+enter.onclick=()=>{if(universe)return;if(local){leave();return;}const s=galaxy.stars[selected];if(!s)return;systemOriginLY.copy(marker.position);local=createSystemView(generateSystem(catalog,s.region,s.system,morphology,destination).system.id);scene.add(local.group);galaxy.points.visible=false;galaxy.glow.visible=false;marker.visible=false;details.hidden=true;enter.textContent='Back to galaxy';target.replaceChildren(new Option('System overview','-1'),...local.targets.map((x,i)=>new Option(x.label,String(i))));target.hidden=false;tracked=-1;epoch=performance.now();simulationTime=0;controls.minDistance=.02;controls.maxDistance=800000;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);controls.update();};
 target.onchange=()=>{if(!local)return;tracked=Number(target.value);if(tracked<0){controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);}else{local.targets[tracked].mesh.getWorldPosition(last);controls.target.copy(last);camera.position.copy(last).add(new Vector3(0,2,3));}controls.update();};
 function select(i:number){
+ if(universe)return;
  const s=galaxy.stars[i];if(!s)return;
  if(local)leave();
  selected=i;enter.disabled=false;
