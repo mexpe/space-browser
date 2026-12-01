@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createWalkableIndex,generatePopulation} from '../src/population.ts';
+import {buildNetwork,createSimulation,STEP} from '../src/simulation.ts';
+const data=JSON.parse(readFileSync(new URL('../public/data/jordaan.json',import.meta.url))),index=createWalkableIndex(data),network=buildNetwork(index);
+console.log(`Network: ${network.links.length} nodes`);
+for(const count of [1000,5000,10000,25000,50000]){const pop=generatePopulation(index,count,1477),sim=createSimulation(pop,index,network,1477);for(let t=0;t<10;t++)sim.tick();assert.ok(sim.moving>0);for(let i=0;i<count;i++){assert.ok(sim.speeds[i]>=.8&&sim.speeds[i]<=1.8);const j=i*3;assert.notEqual(index.elevation(sim.current[j],sim.current[j+2]),null);assert.ok(index.segmentValid(sim.previous[j],sim.previous[j+2],sim.current[j],sim.current[j+2]));const dist=Math.hypot(sim.current[j]-sim.previous[j],sim.current[j+2]-sim.previous[j+2]);assert.ok(dist<=sim.speeds[i]*STEP+5e-5);}console.log(`PASS ${count}`);}
+const make=()=>createSimulation(generatePopulation(index,1000,42),index,network,42),a=make(),b=make();for(let i=0;i<100;i++){a.tick();b.tick();}assert.deepEqual(a.current,b.current);assert.notDeepEqual(a.current,generatePopulation(index,1000,42).positions);a.reset();assert.equal(a.ticks,0);assert.deepEqual(a.current,generatePopulation(index,1000,42).positions);a.paused=true;assert.equal(a.advance(1),0);a.paused=false;assert.equal(a.advance(.05),1);a.reset();a.speed=10;assert.equal(a.advance(.1),20);assert.ok(a.advance(600)<=50);
+const polygon=(kind,ring,bridge=false)=>({properties:{kind,bridge},geometry:{type:'Polygon',coordinates:[ring]}});const rect=(x,z,w,h)=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h],[x,z]];
+const fixture=createWalkableIndex({metadata:{extent:20},features:[polygon('road',rect(-10,-2,20,4)),polygon('water',rect(-1,-10,2,20)),polygon('road',rect(-1,-1,2,2),true),polygon('building',rect(5,-.05,.01,.1))]});
+assert.ok(fixture.segmentValid(-2,0,2,0));assert.equal(fixture.segmentValid(-2,1.5,2,1.5),false);assert.equal(fixture.segmentValid(4,0,6,0),false);assert.equal(fixture.segmentValid(9,0,11,0),false);
+console.log('PASS determinism, reset, pause/resume, speed, suspension cap and thin-obstacle/bridge/boundary segment validation');
+const junction=createWalkableIndex({metadata:{extent:20},features:[polygon('road',rect(-9,-1,18,2)),polygon('road',rect(-1,-9,2,18))]}),junctionNet=buildNetwork(junction),junctionSim=createSimulation(generatePopulation(junction,100,9),junction,junctionNet,9);
+for(let tick=0;tick<1000;tick++){junctionSim.tick();for(let i=0;i<100;i++){const j=i*3;assert.ok(junction.segmentValid(junctionSim.previous[j],junctionSim.previous[j+2],junctionSim.current[j],junctionSim.current[j+2]),JSON.stringify({tick,i,prev:Array.from(junctionSim.previous.subarray(j,j+3)),cur:Array.from(junctionSim.current.subarray(j,j+3))}));}}
+assert.ok(junctionSim.moving>0);console.log('PASS junctions and dead ends over 1000 ticks');

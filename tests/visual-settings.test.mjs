@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {defaults,parseSettings,loadVisualSettings,saveVisualSettings,storageKey} from '../src/visual-settings.ts';
+for(const raw of [null,'broken','null','[]'])assert.deepEqual(parseSettings(raw),defaults);
+assert.equal(parseSettings('{"heightScale":999,"shadows":-1,"roofs":"bad"}').heightScale,100);
+assert.equal(parseSettings('{"shadows":-1}').shadows,0);
+assert.equal(parseSettings('{"roofs":"bad"}').roofs,defaults.roofs);
+const values=new Map();globalThis.localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+const custom={...defaults,background:'#abcdef',heightScale:37};assert.ok(saveVisualSettings(custom));assert.deepEqual(loadVisualSettings(),custom);assert.ok(values.has(storageKey));
+assert.ok(saveVisualSettings({...defaults}));assert.deepEqual(loadVisualSettings(),defaults);
+globalThis.localStorage={getItem(){throw Error('denied')},setItem(){throw Error('quota')}};assert.deepEqual(loadVisualSettings(),defaults);assert.equal(saveVisualSettings(custom),false);
+console.log('PASS: settings round-trip, defaults, reset, invalid data and unavailable storage');

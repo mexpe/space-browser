@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {gestureDelta,installTouch} from '../src/touch.ts';
+import {parseProfile,profileSettings} from '../src/quality.ts';
+const p=(x,y)=>({x,y});
+assert.equal(gestureDelta([p(0,0)],[p(12,4)]).panX,12);
+assert.equal(gestureDelta([p(0,0),p(100,0)],[p(-10,0),p(110,0)]).ratio,1.2);
+assert.equal(gestureDelta([p(0,0),p(100,0)],[p(0,10),p(100,10)]).tilt,2);
+assert.ok(gestureDelta([p(0,0),p(100,0)],[p(0,0),p(0,100)]).yaw>89);
+assert.equal(gestureDelta([p(0,0),p(100,0)],[p(0,0),p(101,0)]).ratio,1);
+assert.equal(gestureDelta([p(0,0)],[p(0,0),p(100,0)]).panX,0);
+const handlers={},captured=new Set(),applied=[];const canvas={addEventListener:(t,f)=>handlers[t]=f,setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id)};
+const clear=installTouch(canvas,d=>applied.push(d));const event=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,pointerType:'touch',preventDefault(){}});
+handlers.pointerdown(event(1,0,0));handlers.pointermove(event(1,10,0));assert.equal(applied.length,1);handlers.pointerdown(event(2,100,0));handlers.pointercancel(event(2,100,0));handlers.pointermove(event(1,20,0));assert.equal(applied.at(-1).panX,10);handlers.lostpointercapture(event(1,20,0));handlers.pointermove(event(1,100,0));assert.equal(applied.length,2);clear();assert.equal(captured.size,0);
+assert.equal(parseProfile(null,true),'Balanced');assert.equal(parseProfile('Eco',true),'Eco');assert.equal(parseProfile('broken',false),'Ultra');assert.deepEqual(profileSettings('Eco',3),{dpr:1,fps:30,shadows:false,shadowFactor:1});assert.equal(profileSettings('Balanced',3).dpr,1.5);assert.equal(profileSettings('Ultra',3).dpr,3);
+console.log('PASS touch gesture math, thresholds, capture/cancel/transitions and quality policies');
+const queue=[],h={},changes=[],cap=new Set();const c={addEventListener:(k,f)=>h[k]=f,setPointerCapture:id=>cap.add(id),hasPointerCapture:id=>cap.has(id),releasePointerCapture:id=>cap.delete(id)};
+const dispose=installTouch(c,d=>changes.push(d),f=>queue.push(f));
+h.pointerdown(event(1,100,100));h.pointerdown(event(2,200,100));
+for(let y=110;y<=200;y+=10){h.pointermove(event(1,100,y));h.pointermove(event(2,200,y));queue.splice(0).forEach(f=>f());}
+assert.equal(changes.reduce((n,d)=>n+d.tilt,0),20);assert.equal(changes.reduce((n,d)=>n+d.yaw,0),0);
+h.pointermove(event(1,50,200));h.pointercancel(event(2,200,200));queue.splice(0).forEach(f=>f());assert.equal(changes.length,10);dispose();
+console.log('PASS frame-batched alternating contacts: parallel tilt without twist; canceled queued gestures ignored');
