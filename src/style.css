@@ -16,3 +16,4 @@ body{height:100dvh;width:100%;overflow:hidden}header{top:calc(10px + env(safe-ar
 #ship-trails-settings output{display:inline;float:right;margin:0;padding:0;border:0}#ship-trails-settings input[type=checkbox]{display:inline;width:auto;margin-right:8px}
 #celestial-settings input[type=checkbox]{display:inline;width:auto;margin-right:8px}
 #rotation-pivot{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-50%);color:#eee;font:18px monospace;line-height:1;text-shadow:0 0 2px #000;opacity:.8}#show-rotation-pivot{display:inline;width:auto;margin-right:8px}
+#nebula-settings input[type=checkbox]{display:inline;width:auto;margin-right:8px}#nebula-settings output{display:inline;padding:0;border:0}
