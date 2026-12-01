@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {position,add,subtract,absolute,relative,renderVector,ZERO,AU,LIGHT_YEAR} from '../src/astronomy/coordinates.ts';
+const root={id:'universe',parent:null,origin:ZERO};
+const galaxy={id:'galaxy',parent:root,origin:position([10000000n*LIGHT_YEAR,-3000000n*LIGHT_YEAR,0n])};
+const system={id:'system',parent:galaxy,origin:position([30000n*LIGHT_YEAR,0n,0n])};
+const planet={id:'planet',parent:system,origin:position([AU,0n,0n])};
+const local=position([10n,-2n,0n],[.125,-.25,.5]);
+assert.deepEqual(relative(planet,local,planet),local);
+assert.deepEqual(subtract(absolute(planet,local),absolute(planet)),local);
+assert.deepEqual(renderVector(local,1),[10.125,-2.25,.5]);
+assert.deepEqual(add(local,subtract(ZERO,local)),ZERO);
+assert.deepEqual(relative(planet,ZERO,system),planet.origin);
+assert.throws(()=>position([0n,0n,0n],[Infinity,0,0]),RangeError);
+assert.throws(()=>renderVector(local,0),RangeError);
+const cycle={id:'cycle',parent:null,origin:ZERO};cycle.parent=cycle;
+assert.throws(()=>absolute(cycle),/Cyclic/);
+console.log('Astronomical coordinate tests passed');
