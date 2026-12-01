@@ -137,3 +137,7 @@ Graphics → Nebulae exposes visibility, density, opacity and Natural/Monochrome
 Particle ownership is continuous across chunk borders while both chunks are loaded. At the outer streaming boundary batches appear and disappear as chunks are loaded and unloaded. This is a soft particle approximation of dust, with depth tested at the billboard centre. The profile caps bound particle counts, not frame time.
 
 Run `npm test` for deterministic generation, spatial sampling, ownership, rebase, profile and disposal checks. For the WebGL fixture, run `node tests/browser/nebulae.cdp.mjs` against Chromium CDP and Vite. Set `CDP_URL` and `NEBULA_TEST_URL` if using nondefault endpoints. The fixture checks pixel output and visibility from inside and outside the cloud in all three profiles at desktop and emulated mobile sizes. Physical Android, representative FPS and visual quality in dense live scenes were outside these checks.
+
+
+## V0.2.1 — Realistic Procedural Galaxies
+Open `experimental.html` for the separate astronomical prototype. Five deterministic galaxy morphologies, each with 65,536 systems, stellar color and luminosity, core and edge profiles, local dust extinction and diffuse starlight. Settings allows live adjustment and morphology selection. Dust is currently spiral-only; diffuse light is a point-sprite approximation, not volumetric. Galaxies are individual prototypes, not yet connected spatially. Settings are session-only. The original sector remains the default entry point.
