@@ -1,9 +1,6 @@
-import {objectSeed} from './catalog.ts';
+import {stellarPhysics} from './stellar-physics.ts';
 export function stellarProperties(systemId:string){
- const u=objectSeed(systemId+'/temperature')/4294967296;
- const v=objectSeed(systemId+'/luminosity')/4294967296;
- const temperature=2800+22000*Math.pow(u,5);
- const luminosity=Math.pow(temperature/5772,4)*(.5+v);
+ const {temperature,luminositySolar:luminosity}=stellarPhysics(systemId);
  // Approximate blackbody chromaticity for display, not a spectral simulation.
  const t=temperature/100;
  const clamp=(x:number)=>Math.max(0,Math.min(255,x))/255;

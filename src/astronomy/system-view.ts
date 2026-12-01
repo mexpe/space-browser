@@ -1,0 +1,63 @@
+import {Group,Mesh,SphereGeometry,MeshBasicMaterial,LineLoop,LineBasicMaterial,BufferGeometry,Vector3,RingGeometry,DoubleSide,Points,PointsMaterial,Float32BufferAttribute} from 'three';
+import {stellarMultiplicity} from './stellar-multiplicity.ts';
+import {planetarySystem} from './planetary-systems.ts';
+import {asteroidBelts,generateAsteroid} from './asteroid-belts.ts';
+import {orbitalPosition,type Orbit} from './orbits.ts';
+export function createSystemView(id:string){
+ const group=new Group(),m=stellarMultiplicity(id),s=planetarySystem(id),belts=asteroidBelts(id);
+ const scale=20,extent=Math.max(1,m.outerAU,m.innerAU,...s.planets.map(p=>p.semiMajorAU*1.3),...belts.map(b=>b.outerAU))*scale;
+ const targets:{label:string;mesh:Mesh}[]=[];
+ const updates:((t:number)=>void)[]=[];
+ function body(parent:Group,r:number,color:number,label:string){
+  const mesh=new Mesh(new SphereGeometry(r,20,12),new MeshBasicMaterial({color}));
+  parent.add(mesh);targets.push({label,mesh});return mesh;
+ }
+ function position(o:Orbit,t:number){const p=orbitalPosition(o,t);return new Vector3(p.x,p.y,p.z).multiplyScalar(scale);}
+ function track(parent:Group,o:Orbit){
+  const pts=Array.from({length:128},(_,i)=>position(o,o.periodSeconds*i/128));
+  parent.add(new LineLoop(new BufferGeometry().setFromPoints(pts),new LineBasicMaterial({color:0x394659})));
+ }
+ const hosts=m.stars.map((star,i)=>{
+  const g=new Group();group.add(g);
+  body(g,Math.max(.35,Math.min(2,star.physics.radiusSolar*.55)),star.physics.temperature>7500?0xaacbff:star.physics.temperature<3700?0xff9955:0xffdd99,'Star '+(i+1));
+  return g;
+ });
+ updates.push(t=>{
+  const inner=m.innerPeriodSeconds?2*Math.PI*(t%m.innerPeriodSeconds)/m.innerPeriodSeconds:0;
+  const outer=m.outerPeriodSeconds?2*Math.PI*(t%m.outerPeriodSeconds)/m.outerPeriodSeconds:0;
+  const innerMass=m.stars.slice(0,2).reduce((a,b)=>a+b.physics.massSolar,0);
+  const offset=m.count===3?-m.outerAU*m.stars[2].physics.massSolar/m.totalMass:0;
+  hosts.forEach((g,i)=>{
+   const a=i===0?(m.count>1?-m.innerAU*m.stars[1].physics.massSolar/innerMass:0):m.innerAU*m.stars[0].physics.massSolar/innerMass;
+   if(i===2){const r=m.outerAU*innerMass/m.totalMass;g.position.set(r*Math.cos(outer)*scale,0,r*Math.sin(outer)*scale);}
+   else g.position.set((offset*Math.cos(outer)+a*Math.cos(inner))*scale,0,(offset*Math.sin(outer)+a*Math.sin(inner))*scale);
+  });
+ });
+ const host=hosts[0];
+ s.planets.forEach((p,i)=>{
+  const g=new Group();host.add(g);track(host,p.orbit);
+  const radius=Math.min(.32,Math.max(.06,p.radiusEarth*.035));
+  body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.kind);
+  updates.push(t=>g.position.copy(position(p.orbit,t)));
+  if(p.satellites.rings){
+   const ring=p.satellites.rings,ratio=radius/(p.radiusEarth*6371000);
+   const mesh=new Mesh(new RingGeometry(ring.innerMetres*ratio,ring.outerMetres*ratio,64),new MeshBasicMaterial({color:0xc9b99a,side:DoubleSide,transparent:true,opacity:ring.opticalDepth}));
+   mesh.rotation.x=Math.PI/2;g.add(mesh);
+  }
+  p.satellites.moons.forEach((moon,j)=>{
+   const mesh=body(g,Math.max(.012,radius*.15),0xb9c1c9,'Planet '+(i+1)+' · Moon '+(j+1));
+   const magnification=Math.max(1,radius*3/(moon.orbit.semiMajorAU*scale));
+   updates.push(t=>mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification));
+  });
+ });
+ belts.forEach(b=>{
+  const sample=Array.from({length:Math.min(512,b.count)},(_,i)=>generateAsteroid(b,Math.floor(i*b.count/Math.min(512,b.count)),m.stars[0].physics.massSolar));
+  const coords=new Float32Array(sample.length*3),geometry=new BufferGeometry();
+  geometry.setAttribute('position',new Float32BufferAttribute(coords,3));
+  const points=new Points(geometry,new PointsMaterial({color:0x938879,size:2,sizeAttenuation:false}));points.frustumCulled=false;host.add(points);
+  updates.push(t=>{const a=geometry.getAttribute('position');sample.forEach((s,i)=>{const p=position(s.orbit,t);a.setXYZ(i,p.x,p.y,p.z);});a.needsUpdate=true;});
+ });
+ function update(t:number){updates.forEach(fn=>fn(t));}
+ update(0);
+ return {group,targets,extent,update,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
+}
