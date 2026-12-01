@@ -1,3 +1,4 @@
+import {planetarySystem} from './planetary-systems.ts';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
 import {Scene,PerspectiveCamera,WebGLRenderer,Raycaster,Vector2,Vector3,Mesh,SphereGeometry,MeshBasicMaterial} from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -66,8 +67,9 @@ function select(i:number){
  marker.visible=true;focus.disabled=false;
  status.textContent='Region '+s.region+' · System '+s.system;
  const multiple=stellarMultiplicity(system.id);
+ const planetary=planetarySystem(system.id);
  details.hidden=false;
- details.textContent=['Stars: '+multiple.count+' ('+['','Single','Binary','Triple'][multiple.count]+')','Class: '+physics.spectralClass+' V','Temperature: '+physics.temperature.toFixed(0)+' K','Mass: '+physics.massSolar.toFixed(2)+' M☉','Radius: '+(Number(star.radiusMetres)/1000).toFixed(0)+' km','Luminosity: '+physics.luminositySolar.toFixed(3)+' L☉','Lifetime: '+physics.lifetimeGyr.toFixed(2)+' Gyr','Habitable zone: '+physics.habitableInnerAU.toFixed(2)+'–'+physics.habitableOuterAU.toFixed(2)+' AU'].concat(multiple.count>1?['Inner separation: '+multiple.innerAU.toFixed(2)+' AU','Inner period: '+(multiple.innerPeriodSeconds/86400).toFixed(1)+' days',...multiple.stars.slice(1).map((s,i)=>'Companion '+(i+1)+': '+s.physics.spectralClass+' V · '+s.physics.massSolar.toFixed(2)+' M☉')]:[],multiple.count===3?['Outer separation: '+multiple.outerAU.toFixed(2)+' AU']:[]).join('\n');
+ details.textContent=['Stars: '+multiple.count+' ('+['','Single','Binary','Triple'][multiple.count]+')','Class: '+physics.spectralClass+' V','Temperature: '+physics.temperature.toFixed(0)+' K','Mass: '+physics.massSolar.toFixed(2)+' M☉','Radius: '+(Number(star.radiusMetres)/1000).toFixed(0)+' km','Luminosity: '+physics.luminositySolar.toFixed(3)+' L☉','Lifetime: '+physics.lifetimeGyr.toFixed(2)+' Gyr','Habitable zone: '+physics.habitableInnerAU.toFixed(2)+'–'+physics.habitableOuterAU.toFixed(2)+' AU'].concat(multiple.count>1?['Inner separation: '+multiple.innerAU.toFixed(2)+' AU','Inner period: '+(multiple.innerPeriodSeconds/86400).toFixed(1)+' days',...multiple.stars.slice(1).map((s,i)=>'Companion '+(i+1)+': '+s.physics.spectralClass+' V · '+s.physics.massSolar.toFixed(2)+' M☉')]:[],multiple.count===3?['Outer separation: '+multiple.outerAU.toFixed(2)+' AU']:[]).concat(['Planets: '+planetary.planets.length,...planetary.planets.map((p,i)=>(i+1)+'. '+p.kind+' · '+p.semiMajorAU.toFixed(2)+' AU · '+p.massEarth.toFixed(1)+' M⊕ · '+p.equilibriumK.toFixed(0)+' K')]).join('\n');
 }
 function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000).normalize().multiplyScalar(overviewDistance(innerWidth/innerHeight));controls.update();}
 reset();
