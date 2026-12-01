@@ -1,3 +1,4 @@
+import {planetarySatellites} from './planetary-satellites.ts';
 import {orbitalPeriod,orbitalPosition} from './orbits.ts';
 import {objectSeed} from './catalog.ts';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
@@ -25,5 +26,5 @@ export function planetarySystem(id:string){
   planets.push({orbit,epochPositionAU:orbitalPosition(orbit,0),id:id+'/planet/'+i,kind,massEarth,radiusEarth,densityKgM3:5514*massEarth/radiusEarth**3,semiMajorAU:a,equilibriumK,albedo});
   a*=1.8+random(i+'/spacing')*.9;
  }
- return {hostId:m.stars[0].id,innerAU:inner,outerAU:outer,frostLineAU:frost,planets};
+ return {hostId:m.stars[0].id,innerAU:inner,outerAU:outer,frostLineAU:frost,planets:planets.map(p=>({...p,satellites:planetarySatellites(p,primary.massSolar)}))};
 }
