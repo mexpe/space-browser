@@ -52,6 +52,7 @@ document.querySelector('#settings-reset')!.addEventListener('click',()=>{
 updateAppearance();
 let catalog=new Catalog(1477);
 const status=document.querySelector<HTMLDivElement>('#status')!;
+const details=document.querySelector<HTMLDivElement>('#stellar-details')!;
 const focus=document.querySelector<HTMLButtonElement>('#focus')!;
 const marker=new Mesh(new SphereGeometry(1,12,8),new MeshBasicMaterial({color:0xffcc66,wireframe:true}));
 marker.visible=false;scene.add(marker);
@@ -62,7 +63,9 @@ function select(i:number){
  const {system,star,physics}=generateSystem(catalog,s.region,s.system,morphology);
  marker.position.fromBufferAttribute(galaxy.points.geometry.getAttribute('position'),i);
  marker.visible=true;focus.disabled=false;
- status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+physics.spectralClass+' V · '+physics.temperature.toFixed(0)+' K · '+physics.massSolar.toFixed(2)+' M☉ · '+physics.luminositySolar.toFixed(3)+' L☉ · HZ '+physics.habitableInnerAU.toFixed(2)+'–'+physics.habitableOuterAU.toFixed(2)+' AU · '+system.id;
+ status.textContent='Region '+s.region+' · System '+s.system;
+ details.hidden=false;
+ details.textContent=['Class: '+physics.spectralClass+' V','Temperature: '+physics.temperature.toFixed(0)+' K','Mass: '+physics.massSolar.toFixed(2)+' M☉','Radius: '+(Number(star.radiusMetres)/1000).toFixed(0)+' km','Luminosity: '+physics.luminositySolar.toFixed(3)+' L☉','Lifetime: '+physics.lifetimeGyr.toFixed(2)+' Gyr','Habitable zone: '+physics.habitableInnerAU.toFixed(2)+'–'+physics.habitableOuterAU.toFixed(2)+' AU'].join('\n');
 }
 function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000).normalize().multiplyScalar(overviewDistance(innerWidth/innerHeight));controls.update();}
 reset();
@@ -79,7 +82,7 @@ morphologySelect.addEventListener('change',()=>{
  morphology=morphologySelect.value as GalaxyMorphology;
  const next=new GalaxyRenderer(1477,1,morphology);
  galaxy.dispose();galaxy=next;scene.add(galaxy.glow,galaxy.points);
- catalog=new Catalog(1477);selected=-1;marker.visible=false;focus.disabled=true;
+ catalog=new Catalog(1477);details.hidden=true;selected=-1;marker.visible=false;focus.disabled=true;
  updateAppearance();updateDust();updateGlow();reset();
  status.textContent=galaxy.stars.length.toLocaleString()+' catalogued systems · '+morphology+' · Seed 1477';
 });
