@@ -12,6 +12,20 @@ const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=800000;
 const galaxy=new GalaxyRenderer(1477);
 scene.add(galaxy.points);
+const graphics=document.querySelector<HTMLElement>('#graphics')!;
+const toggle=document.querySelector<HTMLButtonElement>('#graphics-toggle')!;
+const dustEnabled=document.querySelector<HTMLInputElement>('#dust-enabled')!;
+const dustStrength=document.querySelector<HTMLInputElement>('#dust-strength')!;
+const dustDebug=document.querySelector<HTMLInputElement>('#dust-debug')!;
+const dustValue=document.querySelector<HTMLOutputElement>('#dust-value')!;
+function updateDust(){
+ dustValue.value=dustStrength.value+'%';
+ dustStrength.disabled=!dustEnabled.checked;
+ galaxy.setDust(dustEnabled.checked,Number(dustStrength.value)/100,dustDebug.checked);
+}
+toggle.addEventListener('click',()=>{graphics.hidden=!graphics.hidden;toggle.setAttribute('aria-expanded',String(!graphics.hidden));});
+for(const input of [dustEnabled,dustStrength,dustDebug])input.addEventListener('input',updateDust);
+updateDust();
 const catalog=new Catalog(1477);
 const status=document.querySelector<HTMLDivElement>('#status')!;
 const focus=document.querySelector<HTMLButtonElement>('#focus')!;
