@@ -11,13 +11,14 @@ export function createFleet(id:string,config:GeoConfig){const cell=id.split('/')
 export type Fleet=ReturnType<typeof createFleet>;
 export function ownership(fleet:Fleet){const owners=new Map<string,Set<number>>();for(let i=0;i<fleet.population.count;i++){const p=i*3,key=chunkKey(chunkAt([fleet.anchor[0]+fleet.simulation.current[p],fleet.anchor[1]+fleet.simulation.current[p+1],fleet.anchor[2]+fleet.simulation.current[p+2]]));const set=owners.get(key)??new Set<number>();set.add(i);owners.set(key,set);}return owners;}
 export class UniverseTraffic {
+ onFleetTick:((fleet:Fleet)=>void)|undefined;
  readonly fleets=new Map<string,Fleet>();readonly active=new Map<string,Fleet>();private byChunk=new Map<string,Set<string>>();private pending=new Set<string>();paused=false;speed=1;ticks=0;
  constructor(readonlyConfig:GeoConfig){this.config={...readonlyConfig};}readonly config:GeoConfig;
  private register(key:string,id:string){const set=this.byChunk.get(key)??new Set<string>();set.add(id);this.byChunk.set(key,set);}
  private reindex(fleet:Fleet){for(const key of fleet.owners.keys())if(!fleet.homes.has(key)){const set=this.byChunk.get(key);set?.delete(fleet.id);if(set?.size===0)this.byChunk.delete(key);}fleet.owners=ownership(fleet);for(const key of new Set([...fleet.homes,...fleet.owners.keys()]))this.register(key,fleet.id);}
  refresh(chunks:Iterable<ChunkState>,maxShips:number){const keys=new Set<string>(),discovered=new Set<string>();for(const chunk of chunks){keys.add(chunk.data.key);for(const o of chunk.data.objects)if(o.type==='station'){discovered.add(o.group);if(!this.fleets.has(o.group))this.pending.add(o.group);}}
  // One new shared activity group per frame, independently of streaming order.
- for(const id of this.pending)if(!discovered.has(id))this.pending.delete(id);const next=Array.from(this.pending).sort()[0];if(next){this.pending.delete(next);const fleet=createFleet(next,this.config);this.fleets.set(next,fleet);this.reindex(fleet);}
+ for(const id of this.pending)if(!discovered.has(id))this.pending.delete(id);const next=Array.from(this.pending).sort()[0];if(next){this.pending.delete(next);const fleet=createFleet(next,this.config);fleet.simulation.onTick=()=>this.onFleetTick?.(fleet);this.fleets.set(next,fleet);this.reindex(fleet);}
  const ids=new Set<string>();for(const key of keys){const c=key.split(',').map(Number);for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const id of this.byChunk.get([c[0]+x,c[1]+y,c[2]+z].join(','))??[])ids.add(id);}
  const retained=Array.from(this.active.keys()).filter(id=>ids.has(id)),order=[...retained,...Array.from(ids).filter(id=>!this.active.has(id)).sort()];this.active.clear();let count=0;for(const id of order){const fleet=this.fleets.get(id)!;if(count+fleet.population.count>maxShips)continue;this.active.set(id,fleet);count+=fleet.population.count;}
  }

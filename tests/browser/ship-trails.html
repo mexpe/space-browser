@@ -1,0 +1,9 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ship Trails shader smoke test</title><pre id="result">RUNNING</pre><script type="module">
+import * as T from 'three';
+import {createTrailRenderer} from '../../src/ship-trails-renderer.ts';
+try {
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(128,128);document.body.append(renderer.domElement);const errors=[];renderer.debug.onShaderError=()=>errors.push('shader compilation failed');const scene=new T.Scene(),camera=new T.OrthographicCamera(-64,64,64,-64,.1,100);camera.position.z=10;
+ const trails=createTrailRenderer(2);scene.add(trails.mesh);trails.material.uniforms.viewport.value.set(128,128);trails.material.uniforms.opacity.value=1;trails.material.uniforms.width.value=1;trails.begin();trails.emit(-40,0,0,40,0,0,1,1);trails.finish();renderer.render(scene,camera);const gl=renderer.getContext(),pixels=new Uint8Array(128*128*4);gl.readPixels(0,0,128,128,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let lit=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>0)lit++;
+ if(errors.length||!lit)throw Error(JSON.stringify({errors,lit}));document.querySelector('#result').textContent='PASS '+JSON.stringify({lit,webgl:gl.getParameter(gl.VERSION),viewport:[innerWidth,innerHeight]});trails.dispose();renderer.dispose();
+} catch(e){document.querySelector('#result').textContent='FAIL '+e.message;}
+</script>
