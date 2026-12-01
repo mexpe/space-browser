@@ -14,7 +14,11 @@ export function displacement(direction:Axis3<number>,distance:number):Position{
  return position([whole[0],whole[1],whole[2]],[v[0]-Math.trunc(v[0]),v[1]-Math.trunc(v[1]),v[2]-Math.trunc(v[2])]);
 }
 export class MultiscaleCamera {
- constructor(public pivot:Position=ZERO,public direction:Axis3<number>=[0,0,1],public distanceMetres=1e21){
+ public pivot:Position;
+ public direction:Axis3<number>;
+ public distanceMetres:number;
+ constructor(pivot:Position=ZERO,direction:Axis3<number>=[0,0,1],distanceMetres=1e21){
+  this.pivot=pivot;this.direction=direction;
   this.setDirection(direction);this.distanceMetres=zoomDistance(distanceMetres,0);
  }
  setDirection(direction:Axis3<number>){
