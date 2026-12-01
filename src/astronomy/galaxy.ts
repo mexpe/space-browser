@@ -1,3 +1,4 @@
+import {stellarPhysics} from './stellar-physics.ts';
 import {Catalog,objectSeed,type AstronomicalObject} from './catalog.ts';
 import {LIGHT_YEAR,ZERO,position,subtract} from './coordinates.ts';
 export const REGION_COUNT=512;
@@ -91,7 +92,7 @@ export function generateSystem(c:Catalog,regionIndex:number,systemIndex:number,m
  index(systemIndex,SYSTEMS_PER_REGION);
  const region=generateRegion(c,regionIndex,morphology);
  const system=ensure(c,'system',region.id,String(systemIndex),systemPosition(region.id,systemIndex),15000000000000n);
- const r=random(system.seed);
- const star=ensure(c,'star',system.id,'0',ZERO,BigInt(Math.round(250000000+r()*1100000000)));
- return {region,system,star};
+ const physics=stellarPhysics(system.id);
+ const star=ensure(c,'star',system.id,'0',ZERO,BigInt(Math.round(physics.radiusMetres)));
+ return {region,system,star,physics};
 }
