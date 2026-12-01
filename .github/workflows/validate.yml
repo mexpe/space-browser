@@ -19,3 +19,7 @@ jobs:
       - run: npm ci
       - run: npm run build -- --base=./
       - run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: space-browser-preview
+          path: dist
