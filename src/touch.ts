@@ -7,10 +7,10 @@ export function gestureDelta(before:Contact[],after:Contact[]){
  const dy1=c.y-a.y,dy2=d.y-b.y,parallel=dy1*dy2>0&&Math.abs(dy1-dy2)<Math.max(3,Math.abs(dy1+dy2)*.35);
  return {...zero,ratio:old>10&&Math.abs(distance-old)>2?distance/old:1,yaw:Math.abs(yaw)>1?yaw:0,tilt:parallel&&Math.abs((dy1+dy2)/2)>3?(dy1+dy2)/2*.2:0,x:(c.x+d.x)/2,y:(c.y+d.y)/2};
 }
-export function installTouch(canvas:HTMLCanvasElement,apply:(delta:ReturnType<typeof gestureDelta>)=>void,schedule:(callback:()=>void)=>void=callback=>{if(typeof requestAnimationFrame==='function')requestAnimationFrame(callback);else callback();}){
+export function installTouch(canvas:HTMLCanvasElement,apply:(delta:ReturnType<typeof gestureDelta>)=>void,schedule:(callback:()=>void)=>void=callback=>{if(typeof requestAnimationFrame==='function')requestAnimationFrame(callback);else callback();},begin:(contacts:Contact[])=>void=()=>{}){
  const points=new Map<number,Contact>();let baseline:Contact[]=[];
  const snapshot=()=>Array.from(points.values()).slice(0,2).map(p=>({...p}));
- canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;e.preventDefault();epoch++;pending=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);baseline=snapshot();});
+ canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;e.preventDefault();epoch++;pending=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);baseline=snapshot();begin(baseline);});
  let pending=false,epoch=0;
  function flush(){const next=snapshot(),delta=gestureDelta(baseline,next);if(Math.hypot(delta.panX,delta.panY)>2||delta.ratio!==1||delta.yaw!==0||delta.tilt!==0){apply(delta);baseline=next;}}
  canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!points.has(e.pointerId))return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===1){flush();return;}if(!pending){pending=true;const generation=epoch;schedule(()=>{if(generation!==epoch)return;pending=false;flush();});}});
