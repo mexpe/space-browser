@@ -1,3 +1,4 @@
+import {createCosmicRenderer} from './cosmic-renderer.ts';
 import {createSystemView} from './system-view.ts';
 import {asteroidBelts} from './asteroid-belts.ts';
 import {planetarySystem} from './planetary-systems.ts';
@@ -17,6 +18,7 @@ controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=800000;
 let morphology:GalaxyMorphology='spiral';
 let galaxy=new GalaxyRenderer(1477);
 scene.add(galaxy.glow,galaxy.points);
+const cosmic=createCosmicRenderer(1477);scene.add(cosmic.points);
 const glowEnabled=document.querySelector<HTMLInputElement>('#glow-enabled')!;
 const glowStrength=document.querySelector<HTMLInputElement>('#glow-strength')!;
 const glowValue=document.querySelector<HTMLOutputElement>('#glow-value')!;
@@ -123,4 +125,4 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 window.addEventListener('resize',resize);resize();reset();
-renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
+renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}controls.update();galaxy.setGlow(glowEnabled.checked,Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmic.update(camera.position,renderer.domElement.height);if(local)galaxy.glow.visible=false;renderer.render(scene,camera);});
