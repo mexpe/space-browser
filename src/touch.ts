@@ -8,16 +8,16 @@ export function gestureDelta(before:Contact[],after:Contact[]){
  return {...zero,ratio:old>10&&Math.abs(distance-old)>2?distance/old:1,yaw:Math.abs(yaw)>1?yaw:0,tilt:parallel&&Math.abs((dy1+dy2)/2)>3?(dy1+dy2)/2*.2:0,x:(c.x+d.x)/2,y:(c.y+d.y)/2};
 }
 export function installTouch(canvas:HTMLCanvasElement,apply:(delta:ReturnType<typeof gestureDelta>)=>void,schedule:(callback:()=>void)=>void=callback=>{if(typeof requestAnimationFrame==='function')requestAnimationFrame(callback);else callback();},begin:(contacts:Contact[])=>void=()=>{}){
- const points=new Map<number,Contact>();let baseline:Contact[]=[];
+ const points=new Map<number,Contact>();let baseline:Contact[]=[],tiltBaseline:Contact[]=[];
  const snapshot=()=>Array.from(points.values()).slice(0,2).map(p=>({...p}));
- canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;e.preventDefault();epoch++;pending=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);baseline=snapshot();begin(baseline);});
+ canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;e.preventDefault();epoch++;pending=false;points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId);baseline=snapshot();tiltBaseline=snapshot();begin(baseline);});
  let pending=false,epoch=0;
- function flush(){const next=snapshot(),delta=gestureDelta(baseline,next);if(Math.hypot(delta.panX,delta.panY)>2||delta.ratio!==1||delta.yaw!==0||delta.tilt!==0){apply(delta);baseline=next;}}
+ function flush(){const next=snapshot(),delta=gestureDelta(baseline,next);if(next.length===2){const dy=(next[0].y+next[1].y-tiltBaseline[0].y-tiltBaseline[1].y)/2;delta.tilt=Math.abs(dy)>3?dy*.2:0;if(delta.tilt!==0)tiltBaseline=next.map(p=>({...p}));}if(Math.hypot(delta.panX,delta.panY)>2||delta.ratio!==1||delta.yaw!==0||delta.tilt!==0){apply(delta);baseline=next;}}
  canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!points.has(e.pointerId))return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===1){flush();return;}if(!pending){pending=true;const generation=epoch;schedule(()=>{if(generation!==epoch)return;pending=false;flush();});}});
 
- const end=(e:PointerEvent)=>{if(!points.delete(e.pointerId))return;epoch++;pending=false;baseline=snapshot();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};
+ const end=(e:PointerEvent)=>{if(!points.delete(e.pointerId))return;epoch++;pending=false;baseline=snapshot();tiltBaseline=snapshot();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);};
  canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);
- return ()=>{epoch++;pending=false;for(const id of points.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);points.clear();baseline=[];};
+ return ()=>{epoch++;pending=false;for(const id of points.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);points.clear();baseline=[];tiltBaseline=[];};
 }
 // Convert screen-space gesture to orbit target input (mouse mapping is separate).
 export function touchCameraDelta(gesture:ReturnType<typeof gestureDelta>){return {panX:-gesture.panX,panY:-gesture.panY,yaw:gesture.yaw};}
