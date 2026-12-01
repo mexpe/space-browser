@@ -1,0 +1,11 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Celestial Bodies WebGL smoke</title><pre id="result">RUNNING</pre><script type="module">
+import * as T from 'three';
+import {createCelestialRenderer} from '../../src/celestial-renderer.ts';
+const result=document.querySelector('#result');
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(300,180);document.body.append(renderer.domElement);const errors=[];renderer.debug.onShaderError=()=>errors.push('shader compile');const scene=new T.Scene(),camera=new T.OrthographicCamera(-150,150,90,-90,.1,1000);camera.position.z=300;
+ const config={seed:1477,stationDensity:1,asteroidDensity:1},types=['star','planet','moon','asteroid'];const objects=types.map((type,i)=>({id:`1477/browser/${type}`,group:'test',type,kind:0,x:-110+i*75,y:0,z:0,radius:25})),state={data:{coord:[0,0,0],objects},population:{count:0}},checks=[];
+ for(const profile of ['Eco','Balanced','Ultra']){const view=createCelestialRenderer(state,config,profile);scene.add(view.group);view.update({enhanced:true,halos:true,lighting:true,rotation:true,ambient:.22},20,1);renderer.render(scene,camera);const gl=renderer.getContext(),pixels=new Uint8Array(300*180*4);gl.readPixels(0,0,300,180,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let lit=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>0)lit++;checks.push({profile,lit});scene.remove(view.group);view.dispose();}
+ if(errors.length||checks.some(c=>!c.lit))throw Error(JSON.stringify({errors,checks}));result.textContent='PASS '+JSON.stringify(checks);renderer.dispose();
+}catch(e){result.textContent='FAIL '+e.message;}
+</script>
