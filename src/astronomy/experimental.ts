@@ -3,12 +3,13 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GalaxyRenderer} from './galaxy-renderer.ts';
 import {Catalog} from './catalog.ts';
 import {generateSystem} from './galaxy.ts';
+import {overviewDistance} from './galactic-appearance.ts';
 const scene=new Scene(),camera=new PerspectiveCamera(55,1,.1,1000000);
 const renderer=new WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=300000;
+controls.enableDamping=true;controls.minDistance=2;controls.maxDistance=800000;
 const galaxy=new GalaxyRenderer(1477);
 scene.add(galaxy.points);
 const catalog=new Catalog(1477);
@@ -25,7 +26,7 @@ function select(i:number){
  marker.visible=true;focus.disabled=false;
  status.textContent='Region '+s.region+' · System '+s.system+' · Star radius '+(Number(star.radiusMetres)/1000).toLocaleString()+' km · '+system.id;
 }
-function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000);controls.update();}
+function reset(){controls.target.set(0,0,0);camera.position.set(0,100000,85000).normalize().multiplyScalar(overviewDistance(innerWidth/innerHeight));controls.update();}
 reset();
 status.textContent=galaxy.stars.length.toLocaleString()+' catalogued systems · Seed 1477';
 document.querySelector('#reset')!.addEventListener('click',reset);
@@ -49,5 +50,5 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const hit=ray.intersectObject(galaxy.points)[0];if(hit?.index!==undefined)select(hit.index);
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
-window.addEventListener('resize',resize);resize();
+window.addEventListener('resize',resize);resize();reset();
 renderer.setAnimationLoop(()=>{controls.update();marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));renderer.render(scene,camera);});
