@@ -11,8 +11,9 @@ function ensure(c:Catalog,kind:'galaxy'|'region'|'system'|'star',parent:string,k
  const existing=c.children(parent).find(o=>o.id===id);
  return existing??c.add(kind,parent,key,origin,radius);
 }
-export function generateGalaxy(c:Catalog){
- return ensure(c,'galaxy',c.root.id,'0',ZERO,BigInt(GALAXY_RADIUS_LY)*LIGHT_YEAR);
+export type GalaxyMorphology='spiral'|'barred'|'elliptical'|'lenticular'|'irregular';
+export function generateGalaxy(c:Catalog,morphology:GalaxyMorphology='spiral'){
+ return ensure(c,'galaxy',c.root.id,morphology==='spiral'?'0':morphology,ZERO,BigInt(GALAXY_RADIUS_LY)*LIGHT_YEAR);
 }
 // Regions are radial/angular strata, not physical star clusters.
 const TAU=Math.PI*2;
@@ -25,8 +26,8 @@ export function regionPosition(galaxyId:string,i:number){
  const theta=TAU*(slice+.5)/SLICES+spiral(radius)+(objectSeed(galaxyId)/4294967296)*TAU;
  return position([ly(radius*Math.cos(theta)),0n,ly(radius*Math.sin(theta))]);
 }
-export function generateRegion(c:Catalog,i:number){
- const g=generateGalaxy(c);
+export function generateRegion(c:Catalog,i:number,morphology:GalaxyMorphology='spiral'){
+ const g=generateGalaxy(c,morphology);
  return ensure(c,'region',g.id,String(i),regionPosition(g.id,i),16000n*LIGHT_YEAR);
 }
 export function systemPosition(regionId:string,i:number){
@@ -63,12 +64,32 @@ export function systemPosition(regionId:string,i:number){
   radius=45000*Math.cbrt(r());theta=TAU*r();
   height=(r()*2-1)*Math.sqrt(48000**2-radius**2)*.55;
  }
+ const morphology=galaxyId.slice(galaxyId.lastIndexOf('/')+1);
+ if(morphology==='elliptical'){
+  radius=46000*Math.pow(r(),1.7);theta=TAU*r();
+  const latitude=2*r()-1;
+  height=radius*latitude*.65;
+  radius*=Math.sqrt(1-latitude*latitude);
+  const absolute=position([ly(radius*Math.cos(theta)),ly(height),ly(.75*radius*Math.sin(theta))]);
+  return subtract(absolute,regionPosition(galaxyId,region));
+ }else if(morphology==='lenticular'){
+  radius=46000*Math.pow(r(),1.15);theta=TAU*r();
+  height=(r()+r()+r()-1.5)*(700+5000*Math.exp(-radius/6000));
+ }else if(morphology==='barred'){
+  if(r()<.24){const x=(r()*2-1)*15000,z=(r()+r()+r()-1.5)*2300;radius=Math.hypot(x,z);theta=Math.atan2(z,x)+phase;height=(r()+r()-1)*1200;}
+  else{const a=theta-spiral(radius)-phase;theta=Math.round(a/Math.PI)*Math.PI+phase+2.6*Math.log(Math.max(radius,15000)/15000)+(r()+r()+r()-1.5)*.6;}
+ }else if(morphology==='irregular'){
+  const k=Math.floor(r()*5),a=k*TAU/5+.4*Math.sin(k*8),d=8000+5000*Math.sin(k*3);
+  const spread=18000*Math.sqrt(r()),angle=TAU*r();
+  const x=d*Math.cos(a)+spread*Math.cos(angle),z=d*Math.sin(a)+spread*Math.sin(angle);
+  radius=Math.hypot(x,z);theta=Math.atan2(z,x);height=(r()+r()+r()-1.5)*7000;
+ }
  const absolute=position([ly(radius*Math.cos(theta)),ly(height),ly(radius*Math.sin(theta))]);
  return subtract(absolute,regionPosition(galaxyId,region));
 }
-export function generateSystem(c:Catalog,regionIndex:number,systemIndex:number){
+export function generateSystem(c:Catalog,regionIndex:number,systemIndex:number,morphology:GalaxyMorphology='spiral'){
  index(systemIndex,SYSTEMS_PER_REGION);
- const region=generateRegion(c,regionIndex);
+ const region=generateRegion(c,regionIndex,morphology);
  const system=ensure(c,'system',region.id,String(systemIndex),systemPosition(region.id,systemIndex),15000000000000n);
  const r=random(system.seed);
  const star=ensure(c,'star',system.id,'0',ZERO,BigInt(Math.round(250000000+r()*1100000000)));
