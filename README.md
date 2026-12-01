@@ -141,3 +141,6 @@ Run `npm test` for deterministic generation, spatial sampling, ownership, rebase
 
 ## V0.2.1 — Realistic Procedural Galaxies
 Open `experimental.html` for the separate astronomical prototype. Five deterministic galaxy morphologies, each with 65,536 systems, stellar color and luminosity, core and edge profiles, local dust extinction and diffuse starlight. Settings allows live adjustment and morphology selection. Dust is currently spiral-only; diffuse light is a point-sprite approximation, not volumetric. Galaxies are individual prototypes, not yet connected spatially. Settings are session-only. The original sector remains the default entry point.
+
+## V0.2.2 — Stellar and Planetary Systems
+The experimental galaxy prototype generates deterministic stellar multiplicity, planets, Keplerian orbits, moons, rings and asteroid belts. Select a system and use Enter system to explore its animated local view; select a body to track it and Back to galaxy to return. Settings controls simulation speed (0–30 simulated days per real second). Body sizes and lunar distances are exaggerated; asteroid rendering samples at most 512 bodies per belt. Orbital stability is heuristic, not an N-body simulation. Continuous multiscale navigation is deferred to V0.2.4. The original sector remains the default entry point.
