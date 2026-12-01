@@ -6,6 +6,7 @@ import {galacticAppearance} from './galactic-appearance.ts';
 import {dustDensity} from './interstellar-dust.ts';
 export class GalaxyRenderer {
  readonly stars:StarSample[];
+ readonly glow:Points<BufferGeometry,ShaderMaterial>;
  readonly points:Points<BufferGeometry,ShaderMaterial>;
  constructor(seed:number,stride=1){
   this.stars=sampleGalaxy(seed,stride);
@@ -44,14 +45,29 @@ export class GalaxyRenderer {
    transparent:true,depthWrite:false,blending:AdditiveBlending
   });
   this.points=new Points(geometry,material);
+  const glowMaterial=new ShaderMaterial({
+   uniforms:{strength:{value:.65},dustStrength:material.uniforms.dustStrength,scale:{value:1},pixelRatio:{value:1}},
+   vertexShader:'attribute vec3 starColor; attribute float brightness; attribute float starOpacity; attribute float dustDensity; uniform float dustStrength; uniform float scale; uniform float pixelRatio; varying vec3 vColor; varying float vLight; void main(){vColor=starColor; vLight=starOpacity*sqrt(brightness)*exp(-3.8*dustDensity*dustStrength); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_PointSize=18.0*pixelRatio*scale;}',
+   fragmentShader:'uniform float strength; varying vec3 vColor; varying float vLight; void main(){float r=length(gl_PointCoord-vec2(.5))*2.0; if(r>=1.0)discard; float a=exp(-5.0*r*r)*pow(1.0-r,2.0); gl_FragColor=vec4(vColor,a*vLight*strength*.055);}',
+   transparent:true,depthWrite:false,blending:AdditiveBlending
+  });
+  this.glow=new Points(geometry,glowMaterial);
+  this.glow.renderOrder=-1;this.points.renderOrder=1;
  }
  setDust(enabled:boolean,strength:number,debug:boolean){
   this.points.material.uniforms.dustStrength.value=enabled?Math.max(0,Math.min(3,strength)):0;
   this.points.material.uniforms.dustDebug.value=debug?1:0;
  }
+ setGlow(enabled:boolean,strength:number,distance:number,pixelRatio:number){
+  const fade=Math.max(0,Math.min(1,(distance-3000)/22000));
+  this.glow.visible=enabled&&fade>0&&this.points.material.uniforms.dustDebug.value===0;
+  this.glow.material.uniforms.strength.value=Math.max(0,Math.min(2,strength))*fade;
+  this.glow.material.uniforms.scale.value=.6+.4*fade;
+  this.glow.material.uniforms.pixelRatio.value=pixelRatio;
+ }
  rebase(observer:Position=ZERO,metresPerUnit=Number(LIGHT_YEAR)){
   this.points.geometry.setAttribute('position',new Float32BufferAttribute(projectStars(this.stars,observer,metresPerUnit),3));
   this.points.geometry.computeBoundingSphere();
  }
- dispose(){this.points.removeFromParent();this.points.geometry.dispose();this.points.material.dispose();}
+ dispose(){this.glow.removeFromParent();this.glow.material.dispose();this.points.removeFromParent();this.points.geometry.dispose();this.points.material.dispose();}
 }
