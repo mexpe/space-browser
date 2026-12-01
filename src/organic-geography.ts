@@ -1,0 +1,30 @@
+// Generator cells are private sampling accelerators, unrelated to streaming chunks.
+export type Point=readonly [number,number,number];
+export interface GeoConfig {seed:number;asteroidDensity:number;stationDensity:number}
+export interface GeoBody {id:string;group:string;type:'station'|'asteroid'|'star'|'planet'|'moon';x:number;y:number;z:number;radius:number;kind:number}
+export interface Aggregation {id:string;center:Point;axes:Point;orientation:readonly number[];density:number;shape:number;objects:GeoBody[]}
+export function hash(seed:number,...values:number[]){let h=seed>>>0;for(const value of values){h=Math.imul(h^(value|0),0x45d9f3b);h=Math.imul(h^(h>>>16),0x45d9f3b);}return (h^(h>>>16))>>>0;}
+function random(seed:number){let s=seed;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+function noise(seed:number,p:Point,scale:number){const q=p.map(v=>v/scale),b=q.map(Math.floor),f=q.map((v,i)=>{const a=v-b[i];return a*a*(3-2*a);});let n=0;for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++)n+=hash(seed,b[0]+x,b[1]+y,b[2]+z)/4294967296*(x?f[0]:1-f[0])*(y?f[1]:1-f[1])*(z?f[2]:1-f[2]);return n;}
+export function densityAt(seed:number,p:Point){const w:Point=[p[0]+Math.sin(p[1]/53000)*19000,p[1]+Math.sin(p[2]/71000)*23000,p[2]+Math.sin(p[0]/61000)*17000];return .6*noise(seed,w,180000)+.28*noise(seed^721,w,57000)+.12*noise(seed^973,w,17000);}
+function orientation(rand:()=>number){const a=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),u=[r*Math.cos(a),r*Math.sin(a),z],v=Math.abs(z)<.9?[-u[1],u[0],0]:[0,-u[2],u[1]],l=Math.hypot(...v);for(let i=0;i<3;i++)v[i]/=l;const w=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],roll=rand()*Math.PI*2;return [...u,...v.map((a,i)=>a*Math.cos(roll)+w[i]*Math.sin(roll)),...w.map((a,i)=>a*Math.cos(roll)-v[i]*Math.sin(roll))];}
+export function orient(v:Point,m:readonly number[]):Point{return [m[0]*v[0]+m[3]*v[1]+m[6]*v[2],m[1]*v[0]+m[4]*v[1]+m[7]*v[2],m[2]*v[0]+m[5]*v[1]+m[8]*v[2]];}
+const cache=new Map<string,Aggregation>();
+export function aggregation(config:GeoConfig,cell:Point,system=false):Aggregation {const key=`${config.seed}/${config.stationDensity}/${config.asteroidDensity}/${system?'system':'cloud'}/${cell.join(',')}`;const cached=cache.get(key);if(cached){cache.delete(key);cache.set(key,cached);return cached;}
+ const rand=random(hash(config.seed,...cell,system?91:17)),size=system?230777:57371,center=cell.map((v,i)=>(v+rand()+(!system?.6*Math.sin(cell[(i+1)%3]*1.61803398875+cell[(i+2)%3]*2.41421356237+config.seed*.754877666+i*2.39996323):0))*size) as unknown as Point,m=orientation(rand),density=densityAt(config.seed,center),shape=Math.floor(rand()*4),axes:Point=[2500+rand()*30000,2000+rand()*17000,2000+rand()*24000],objects:GeoBody[]=[],id=`${config.seed}/${system?'s':'a'}/${cell.join(',')}`;
+ function add(type:GeoBody['type'],local:Point,radius:number){const p=orient(local,m),body:GeoBody={id:`${id}/${type}/${objects.length}`,group:id,type,x:center[0]+p[0],y:center[1]+p[1],z:center[2]+p[2],radius,kind:objects.length%5};if(objects.every(o=>Math.hypot(o.x-body.x,o.y-body.y,o.z-body.z)>o.radius+radius+12))objects.push(body);}
+ if(system){if(rand()<.7){const star=5000+rand()*5000;add('star',[0,0,0],star);let distance=star+6000;const count=1+Math.floor(rand()*6);for(let i=0;i<count;i++){const radius=1000+rand()*2000;distance+=radius*2+2000+rand()*3500;const a=rand()*Math.PI*2,planet:Point=[Math.cos(a)*distance,(rand()-.5)*600,Math.sin(a)*distance];add('planet',planet,radius);if(rand()<.65){const moon=200+rand()*400;add('moon',[planet[0],planet[1]+radius+moon+700,planet[2]],moon);}}}}
+ else if(rand()<Math.max(0,(density-.25)*1.5)){
+ const stationCount=Math.floor((1+rand()**2*38)*Math.max(0,density-.25)*2*config.stationDensity),asteroidCount=Math.floor((5+rand()**2*130)*(1-density*.6)*config.asteroidDensity);
+ function point():Point{let x=rand()*2-1,y=rand()*2-1,z=rand()*2-1;const l=Math.hypot(x,y,z);if(l>1){x/=l;y/=l;z/=l;}if(shape===1){const a=rand()*Math.PI*2,r=.6+rand()*.35;x=Math.cos(a)*r;z=Math.sin(a)*r;y*=.12;}if(shape===2){y*=.12;z*=.15;}const ripple=1+.22*Math.sin(x*5+z*4);return [x*axes[0]*ripple,y*axes[1]*ripple,z*axes[2]*ripple];}
+ for(let i=0;i<stationCount;i++)add('station',point(),30+rand()*120);
+ for(let i=0;i<asteroidCount;i++)add('asteroid',point(),5+rand()*75);
+ }
+ const result={id,center,axes,orientation:m,density,shape,objects};cache.set(key,result);if(cache.size>256)cache.delete(cache.keys().next().value!);return result;
+}
+// Finite query halo covers cloud extents and the largest planetary systems.
+export function queryGeography(config:GeoConfig,min:Point,max:Point){const candidates:GeoBody[]=[];for(const system of [false,true]){const size=system?230777:57371,reach=system?100000:90000;for(let x=Math.floor((min[0]-reach-22000)/size);x<=Math.floor((max[0]+reach+22000)/size);x++)for(let y=Math.floor((min[1]-reach-22000)/size);y<=Math.floor((max[1]+reach+22000)/size);y++)for(let z=Math.floor((min[2]-reach-22000)/size);z<=Math.floor((max[2]+reach+22000)/size);z++)candidates.push(...aggregation(config,[x,y,z],system).objects);}
+ const bins=new Map<string,GeoBody[]>(),size=22000;for(const o of candidates){const key=[Math.floor(o.x/size),Math.floor(o.y/size),Math.floor(o.z/size)].join(',');const list=bins.get(key)??[];list.push(o);bins.set(key,list);}
+ return candidates.filter(o=>{if(o.x<min[0]||o.x>=max[0]||o.y<min[1]||o.y>=max[1]||o.z<min[2]||o.z>=max[2])return false;const cell=[Math.floor(o.x/size),Math.floor(o.y/size),Math.floor(o.z/size)];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const b of bins.get([cell[0]+x,cell[1]+y,cell[2]+z].join(','))??[])if(b.id<o.id&&Math.hypot(b.x-o.x,b.y-o.y,b.z-o.z)<b.radius+o.radius+12)return false;return true;}).sort((a,b)=>a.id<b.id?-1:1);
+}
+export function aggregationCellsAround(point:Point){const cell=point.map(v=>Math.floor(v/57371));const out:Point[]=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)out.push([cell[0]+x,cell[1]+y,cell[2]+z]);return out;}
