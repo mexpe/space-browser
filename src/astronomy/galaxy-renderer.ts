@@ -3,6 +3,7 @@ import {sampleGalaxy,projectStars,type StarSample} from './galaxy-view.ts';
 import {ZERO,LIGHT_YEAR,type Position} from './coordinates.ts';
 import {stellarProperties} from './stellar-properties.ts';
 import {galacticAppearance} from './galactic-appearance.ts';
+import {dustDensity,dustTransmission} from './interstellar-dust.ts';
 export class GalaxyRenderer {
  readonly stars:StarSample[];
  readonly points:Points<BufferGeometry,ShaderMaterial>;
@@ -13,6 +14,7 @@ export class GalaxyRenderer {
   const colors=new Float32Array(this.stars.length*3);
   const brightness=new Float32Array(this.stars.length);
   const opacity=new Float32Array(this.stars.length),sizes=new Float32Array(this.stars.length);
+  const galaxyId='universe/'+seed+'/galaxy/0';
   const positions=geometry.getAttribute('position');
   this.stars.forEach((s,i)=>{
    const p=stellarProperties(s.id);
@@ -24,7 +26,10 @@ export class GalaxyRenderer {
    brightness[i]=Math.max(.8,Math.min(2.4,Math.log2(1+p.luminosity)*.65));
    const profile=galacticAppearance(Math.hypot(positions.getX(i),positions.getY(i),positions.getZ(i)));
    c.lerp(new Color(0xffc078),profile.warmth);
-   opacity[i]=profile.opacity;sizes[i]=profile.size;
+   const dust=dustDensity(galaxyId,positions.getX(i),positions.getY(i),positions.getZ(i));
+   const transmission=dustTransmission(dust);
+   c.lerp(new Color(0xc58b65),.35*(1-transmission));
+   opacity[i]=profile.opacity*transmission;sizes[i]=profile.size;
    colors.set([c.r,c.g,c.b],i*3);
   });
   geometry.setAttribute('starColor',new Float32BufferAttribute(colors,3));
