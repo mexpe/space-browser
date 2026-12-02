@@ -1,7 +1,7 @@
 import {pickScreenPoint} from './screen-picking.ts';
 import {spatialCosmicCatalog} from './cosmic-positions.ts';
 import {bodyNavigation} from './body-navigation.ts';
-import {projectedDiameter,chooseLod} from './multiscale-lod.ts';
+import {projectedDiameter} from './multiscale-lod.ts';
 import {FloatingOrigin} from './floating-origin.ts';
 import {displacement} from './multiscale-camera.ts';
 import {add,renderVector,LIGHT_YEAR,AU} from './coordinates.ts';
@@ -343,9 +343,16 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
  if(!local){
   const activeDistance=camera.position.length();
-  if(!universe&&((cosmicTarget>=0&&cosmicTarget!==destination.index&&!controls.enablePan)||chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2)){const locked=!controls.enablePan;setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=!locked;if(!locked)cosmicTarget=-1;status.textContent=locked?'Universe · Galaxy locked':'Universe · Free navigation';}
-  if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else {const index=cosmicTarget;travel(index,undefined,true);cosmicTarget=index;controls.enablePan=false;controls.target.set(0,0,0);controls.update();}}}
+  if(!universe&&((cosmicTarget>=0&&cosmicTarget!==destination.index&&!controls.enablePan)||projectedDiameter(destination.radiusLY,activeDistance,innerHeight)<8)){const locked=!controls.enablePan;setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=!locked;if(!locked)cosmicTarget=-1;status.textContent=locked?'Universe · Galaxy locked':'Universe · Free navigation';}
+  if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight)>=12){if(cosmicTarget===destination.index)setUniverse(false);else {const index=cosmicTarget;travel(index,undefined,true);cosmicTarget=index;controls.enablePan=false;controls.target.set(0,0,0);controls.update();}}}
  }
+ // Blend in CSS pixel space; retain the detailed galaxy below the fade
+ // range until the lower hysteresis threshold is crossed.
+ const apparent=local?Infinity:projectedDiameter(destination.radiusLY,camera.position.length(),innerHeight);
+ const t=local?1:universe?0:Math.max(0,Math.min(1,(apparent-12)/52));
+ const galaxyBlend=t*t*(3-2*t);
+ galaxy.setLodOpacity(galaxyBlend);
+ cosmic.setActive(destination.index);cosmic.setActiveBlend(galaxyBlend);
  galaxy.setGlow(glowEnabled.checked&&quality.value!=='eco',Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local){const star=galaxy.stars[selected];const observer=add(add(destination.origin,star.position),displacement([camera.position.x,camera.position.y,camera.position.z],LOCAL_METRES_PER_UNIT));cosmicObserver.set(...renderVector(observer,Number(LIGHT_YEAR)));}else cosmicObserver.add(galaxyOrigin);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);systemProxy.visible=false;if(local){const d=camera.position.length();const blend=Math.max(0,Math.min(1,(d-3000)/9000));systemProxy.visible=blend>0;const geometry=galaxy.points.geometry;
  const starPixels=galaxy.points.material.uniforms.pointSize.value*Math.sqrt(geometry.getAttribute('brightness').getX(selected))*geometry.getAttribute('starSize').getX(selected);
  const pixelRadius=starPixels*.5;
