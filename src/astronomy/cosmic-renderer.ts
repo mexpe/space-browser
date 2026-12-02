@@ -19,7 +19,7 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  uniform float activeGalaxy;
  uniform vec3 observer;
  uniform float height,sizeScale;
- varying float vAngle,vKind,vLight;
+ varying float vAngle,vKind,vLight,vUnresolved;
  void main(){vAngle=angle;vKind=kind;
  vec3 delta=position-observer;
  float d=max(length(delta),1.);
@@ -29,12 +29,14 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  gl_Position=projectionMatrix*p;
  if(abs(galaxyIndex-activeGalaxy)<.5){gl_Position=vec4(2.,2.,2.,1.);}
  float apparent=angularSize*height*projectionMatrix[1][1]*.5*sizeScale;
- gl_PointSize=clamp(apparent,1.,64.);
- vLight*=min(1.,apparent*apparent);
+ vUnresolved=1.-smoothstep(1.,4.,apparent);
+ gl_PointSize=clamp(apparent,2.,64.);
+ vLight=mix(vLight,.38,vUnresolved);
  }`,fragmentShader:`
  uniform float brightness,detail;
- varying float vAngle,vKind,vLight;
+ varying float vAngle,vKind,vLight,vUnresolved;
  void main(){vec2 p=gl_PointCoord*2.-1.;
+ if(vUnresolved>.99){float a=exp(-2.*dot(p,p));gl_FragColor=vec4(vec3(.78,.86,1.),a*vLight*brightness);return;}
  p=mat2(cos(vAngle),-sin(vAngle),sin(vAngle),cos(vAngle))*p;
  p.y*=vKind==2.?1.15:vKind==4.?1.4:vKind==3.?2.4:1.8;
  float r=length(p);if(r>1.)discard;
