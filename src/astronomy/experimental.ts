@@ -280,9 +280,30 @@ renderer.domElement.addEventListener('pointerup',e=>{
  pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
  camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
  if(local){if(!local.group.visible)return;const hit=ray.intersectObjects(local.targets.map(t=>t.mesh))[0];if(hit){target.value=String(local.targets.findIndex(t=>t.mesh===hit.object));target.onchange?.(new Event('change'));}return;}
- const picked=universe?-1:pickScreenPoint(projectedStars(rect),e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?7:4);if(picked>=0){if(picked!==selected||(!pendingSystemPivot&&!systemApproach))select(picked);return;}
- if(!cosmic.points.visible)return;
- const direction=new Vector3();let best=-1,score=Math.cos(.012);for(const g of destinations){if(!universe&&g.index===destination.index)continue;const dir=direction.copy(destinationVectors[g.index]).sub(cosmicObserver).normalize();const dot=dir.dot(ray.ray.direction);if(dot>score){score=dot;best=g.index;}}if(best>=0){showDestination(best);if(universe){cosmicTarget=best;controls.enablePan=false;controls.target.copy(destinationVectors[best]).sub(galaxyOrigin);controls.update();status.textContent='Universe · Galaxy '+best+' locked';}}
+ // At overview distances select the galaxy as a whole before individual stars.
+ const observer=camera.position.clone().add(galaxyOrigin);
+ const wholeGalaxy=universe||camera.position.length()>destination.radiusLY*2;
+ if(!wholeGalaxy){
+  const picked=pickScreenPoint(projectedStars(rect),e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?7:4);
+  if(picked>=0){if(picked!==selected||(!pendingSystemPivot&&!systemApproach))select(picked);return;}
+ }
+ const direction=new Vector3();let best=-1,score=-Infinity;
+ for(const g of destinations){
+  if(g.index===destination.index&&!wholeGalaxy)continue;
+  if(g.index!==destination.index&&!cosmic.points.visible)continue;
+  direction.copy(destinationVectors[g.index]).sub(observer);
+  const distance=direction.length();if(distance<=0)continue;
+  const dot=direction.normalize().dot(ray.ray.direction);
+  const tolerance=Math.max(.012,Math.atan2(g.radiusLY,distance));
+  if(dot>=Math.cos(tolerance)&&dot>score){score=dot;best=g.index;}
+ }
+ if(best>=0){
+  showDestination(best);pendingSystemPivot=false;systemApproach=false;selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;
+  cosmicTarget=best;controls.enablePan=false;controls.enabled=true;
+  controls.target.copy(destinationVectors[best]).sub(galaxyOrigin);controls.update();
+  status.textContent='Galaxy '+best+' locked';
+ }
+
 });
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 const quality=document.querySelector<HTMLSelectElement>('#quality')!;
@@ -318,8 +339,8 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
  if(!local){
   const activeDistance=camera.position.length();
-  if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=true;cosmicTarget=controls.enablePan?-1:destination.index;status.textContent='Universe · Free navigation';}
-  if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else travel(cosmicTarget,undefined,true);}}
+  if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){const locked=!controls.enablePan;setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=!locked;if(!locked)cosmicTarget=-1;status.textContent=locked?'Universe · Galaxy locked':'Universe · Free navigation';}
+  if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else {const index=cosmicTarget;travel(index,undefined,true);cosmicTarget=index;controls.enablePan=false;controls.target.set(0,0,0);controls.update();}}}
  }
  galaxy.setGlow(glowEnabled.checked&&quality.value!=='eco',Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local){const star=galaxy.stars[selected];const observer=add(add(destination.origin,star.position),displacement([camera.position.x,camera.position.y,camera.position.z],LOCAL_METRES_PER_UNIT));cosmicObserver.set(...renderVector(observer,Number(LIGHT_YEAR)));}else cosmicObserver.add(galaxyOrigin);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);systemProxy.visible=false;if(local){const d=camera.position.length();const blend=Math.max(0,Math.min(1,(d-3000)/9000));systemProxy.visible=blend>0;const geometry=galaxy.points.geometry;
  const starPixels=galaxy.points.material.uniforms.pointSize.value*Math.sqrt(geometry.getAttribute('brightness').getX(selected))*geometry.getAttribute('starSize').getX(selected);
