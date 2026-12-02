@@ -189,8 +189,12 @@ function travel(index:number,shape?:GalaxyMorphology,preserve=false){
  galaxyOrigin.copy(destinationVectors[index]);cosmic.setActive(index);
  galaxy.dispose();galaxy=new GalaxyRenderer(1477,1,morphology,destination);scene.add(galaxy.glow,galaxy.points);
  catalog=new Catalog(1477);details.hidden=true;selected=-1;marker.visible=false;focus.disabled=true;
- updateAppearance();updateDust();updateGlow();reset();
- if(preserve){camera.position.copy(observer.sub(galaxyOrigin));controls.target.copy(pivot.sub(galaxyOrigin));controls.update();}
+ updateAppearance();updateDust();updateGlow();
+ if(preserve){
+  pendingSystemPivot=false;systemApproach=false;
+  camera.position.copy(observer.sub(galaxyOrigin));controls.target.copy(pivot.sub(galaxyOrigin));
+  setUniverse(false);controls.enabled=true;controls.enablePan=false;controls.update();
+ }else reset();
  status.textContent='Galaxy '+index+' · '+morphology+' · '+galaxy.stars.length.toLocaleString()+' systems';
 }
 morphologySelect.addEventListener('change',()=>travel(0,morphologySelect.value as GalaxyMorphology));
@@ -339,7 +343,7 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
  if(!local){
   const activeDistance=camera.position.length();
-  if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){const locked=!controls.enablePan;setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=!locked;if(!locked)cosmicTarget=-1;status.textContent=locked?'Universe · Galaxy locked':'Universe · Free navigation';}
+  if(!universe&&((cosmicTarget>=0&&cosmicTarget!==destination.index&&!controls.enablePan)||chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2)){const locked=!controls.enablePan;setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=!locked;if(!locked)cosmicTarget=-1;status.textContent=locked?'Universe · Galaxy locked':'Universe · Free navigation';}
   if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else {const index=cosmicTarget;travel(index,undefined,true);cosmicTarget=index;controls.enablePan=false;controls.target.set(0,0,0);controls.update();}}}
  }
  galaxy.setGlow(glowEnabled.checked&&quality.value!=='eco',Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local){const star=galaxy.stars[selected];const observer=add(add(destination.origin,star.position),displacement([camera.position.x,camera.position.y,camera.position.z],LOCAL_METRES_PER_UNIT));cosmicObserver.set(...renderVector(observer,Number(LIGHT_YEAR)));}else cosmicObserver.add(galaxyOrigin);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);systemProxy.visible=false;if(local){const d=camera.position.length();const blend=Math.max(0,Math.min(1,(d-3000)/9000));systemProxy.visible=blend>0;const geometry=galaxy.points.geometry;
