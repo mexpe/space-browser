@@ -23,25 +23,27 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  void main(){vAngle=angle;vKind=kind;
  vec3 delta=position-observer;
  float d=max(length(delta),1.);
- vLight=clamp(pow(radiusLY/50000.,2.)*pow(5000000./d,2.),.12,.85);
+ vLight=clamp(pow(radiusLY/50000.,2.)*pow(5000000./d,2.),.008,.65);
  float angularSize=2.*atan(radiusLY/d);
  vec4 p=modelViewMatrix*vec4(delta/d*900000.,1.);
  gl_Position=projectionMatrix*p;
  if(abs(galaxyIndex-activeGalaxy)<.5){gl_Position=vec4(2.,2.,2.,1.);}
- gl_PointSize=clamp(angularSize*height*projectionMatrix[1][1]*.5*sizeScale,1.5*sizeScale,48.*sizeScale);
+ float apparent=angularSize*height*projectionMatrix[1][1]*.5*sizeScale;
+ gl_PointSize=clamp(apparent,1.,64.);
+ vLight*=min(1.,apparent*apparent);
  }`,fragmentShader:`
  uniform float brightness,detail;
  varying float vAngle,vKind,vLight;
  void main(){vec2 p=gl_PointCoord*2.-1.;
  p=mat2(cos(vAngle),-sin(vAngle),sin(vAngle),cos(vAngle))*p;
- p.y*=vKind==2.?1.25:2.1;
+ p.y*=vKind==2.?1.15:vKind==4.?1.4:vKind==3.?2.4:1.8;
  float r=length(p);if(r>1.)discard;
  float core=exp(-12.*r*r);
  float disk=exp(-4.*r*r);
  if(detail>.5&&vKind<1.5){float arm=.55+.45*cos(2.*atan(p.y,p.x)+9.*r);disk*=mix(1.,arm,smoothstep(.12,.5,r));}
  vec3 c=mix(vec3(.48,.62,.9),vec3(1.,.79,.52),core);
  if(vKind==2.)c=mix(c,vec3(1.,.78,.53),.6);
- gl_FragColor=vec4(c,(core*.7+disk*.35)*vLight*brightness*(1.-r));
+ gl_FragColor=vec4(c,(core*.55+disk*.25)*vLight*brightness*(1.-r));
  }`,transparent:true,depthWrite:false,blending:AdditiveBlending});
  const points=new Points(geometry,material);points.frustumCulled=false;points.renderOrder=-10;
  return {points,setAppearance(enabled:boolean,brightness:number,size:number,detail:boolean){points.visible=enabled;material.uniforms.brightness.value=brightness;material.uniforms.sizeScale.value=size;material.uniforms.detail.value=detail?1:0;},setActive(index:number){material.uniforms.activeGalaxy.value=index;},update(cameraPosition:Vector3,height:number,observerLY:Vector3=cameraPosition){points.position.copy(cameraPosition);material.uniforms.observer.value.copy(observerLY);material.uniforms.height.value=height;},dispose(){points.removeFromParent();geometry.dispose();material.dispose();}};
