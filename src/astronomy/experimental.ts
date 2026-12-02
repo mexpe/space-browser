@@ -217,25 +217,46 @@ function releaseSystemPivot(){
  controls.update();status.textContent='Universe · Free navigation';return;}
  selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
 }
-// Keep native OrbitControls gestures and damping. Convert only its radial
-// zoom component into a forward translation after each animation update.
-const freeOffset=new Vector3();
-let freeRadius=0;
+// Free flight: rotate in place, translate along the view ray.
+const flightDirection=new Vector3(),flightRight=new Vector3(),flightUp=new Vector3();
+const flightPointers=new Map<number,Vector2>();
+let flightScale=0,flightYaw=0,flightPitch=0,flightZoom=0,flightPanX=0,flightPanY=0;
 function freeNavigation(){return controls.enablePan&&!pendingSystemPivot&&!systemApproach&&(!local||tracked<0)&&(!universe||cosmicTarget<0);}
-function updateNavigationControls(){
+function syncFlightMode(){
  const free=freeNavigation();
- const before=camera.position.distanceTo(controls.target);
- controls.update();
- const after=camera.position.distanceTo(controls.target);
- if(!free||!freeNavigation()||before<=0||after<=0){freeRadius=0;return;}
- if(!freeRadius)freeRadius=before;
- // Restore the orbit radius without changing the camera position or view.
- // Only zoom changes the radius; rotation and pan retain native behaviour.
- if(Math.abs(after-freeRadius)>Math.max(1e-12,freeRadius*1e-10)){
-  freeOffset.copy(controls.target).sub(camera.position).normalize();
-  controls.target.copy(camera.position).addScaledVector(freeOffset,freeRadius);
- }
+ if(free&&controls.enabled){controls.update();flightScale=Math.max(controls.minDistance,camera.position.distanceTo(controls.target));controls.enabled=false;}
+ else if(!free&&!controls.enabled){controls.enabled=true;flightPointers.clear();flightYaw=flightPitch=flightZoom=flightPanX=flightPanY=0;flightScale=0;}
+ return free;
 }
+function updateNavigationControls(){
+ if(!syncFlightMode()){controls.update();return;}
+ const yaw=flightYaw*.25,pitch=flightPitch*.25,zoom=flightZoom*.25,px=flightPanX*.25,py=flightPanY*.25;
+ flightYaw-=yaw;flightPitch-=pitch;flightZoom-=zoom;flightPanX-=px;flightPanY-=py;
+ camera.rotateOnWorldAxis(camera.up,yaw);camera.rotateX(pitch);
+ camera.getWorldDirection(flightDirection);
+ flightRight.set(1,0,0).applyQuaternion(camera.quaternion);flightUp.set(0,1,0).applyQuaternion(camera.quaternion);
+ camera.position.addScaledVector(flightDirection,flightScale*zoom).addScaledVector(flightRight,flightScale*px).addScaledVector(flightUp,flightScale*py);
+ controls.target.copy(camera.position).addScaledVector(flightDirection,flightScale);
+}
+renderer.domElement.addEventListener('wheel',e=>{
+ if(!syncFlightMode())return;e.preventDefault();
+ flightZoom+=Math.max(-.35,Math.min(.35,-e.deltaY*(e.deltaMode===1?.04:e.deltaMode===2?.5:.0015)));
+},{capture:true,passive:false});
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(!syncFlightMode())return;
+ flightPointers.set(e.pointerId,new Vector2(e.clientX,e.clientY));renderer.domElement.setPointerCapture(e.pointerId);
+},{capture:true});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!freeNavigation())return;const p=flightPointers.get(e.pointerId);if(!p)return;
+ const dx=e.clientX-p.x,dy=e.clientY-p.y,h=Math.max(1,renderer.domElement.clientHeight);
+ if(flightPointers.size===1){if(e.pointerType==='mouse'&&(e.buttons&2)){flightPanX-=dx/h;flightPanY+=dy/h;}else{flightYaw-=2*Math.PI*dx/h;flightPitch-=2*Math.PI*dy/h;}}
+ else if(flightPointers.size===2){const other=[...flightPointers.entries()].find(([id])=>id!==e.pointerId)![1];const before=p.distanceTo(other);const after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>0&&after>0)flightZoom+=Math.max(-.35,Math.min(.35,Math.log(after/before)));flightPanX-=dx/(2*h);flightPanY+=dy/(2*h);}
+ p.set(e.clientX,e.clientY);
+},{capture:true});
+function endFlightPointer(e:PointerEvent){flightPointers.delete(e.pointerId);}
+renderer.domElement.addEventListener('pointerup',endFlightPointer,{capture:true});
+renderer.domElement.addEventListener('pointercancel',endFlightPointer,{capture:true});
+renderer.domElement.addEventListener('lostpointercapture',endFlightPointer);
 const pickVector=new Vector3();
 function* projectedStars(rect:DOMRect){
  const positions=galaxy.points.geometry.getAttribute('position');
