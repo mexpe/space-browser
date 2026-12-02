@@ -206,6 +206,10 @@ function showDestination(index:number){const g=destinations[index];destinationSe
 const ray=new Raycaster(),pointer=new Vector2(),start=new Vector2();
 let moved=false,active=new Set<number>();
 let tapSlop=6;
+let lastTapTime=-Infinity,lastTapX=0,lastTapY=0;
+function releaseSystemPivot(){
+ pendingSystemPivot=false;systemApproach=false;selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
+}
 const pickVector=new Vector3();
 function* projectedStars(rect:DOMRect){
  const positions=galaxy.points.geometry.getAttribute('position');
@@ -222,6 +226,9 @@ renderer.domElement.addEventListener('pointermove',e=>{if(active.has(e.pointerId
 renderer.domElement.addEventListener('pointercancel',e=>{active.delete(e.pointerId);moved=true;});
 renderer.domElement.addEventListener('pointerup',e=>{
  if(!active.delete(e.pointerId)||moved||active.size||e.button!==0||Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return;
+ const now=performance.now();
+ if(!local&&!universe&&selected>=0&&now-lastTapTime<320&&Math.hypot(e.clientX-lastTapX,e.clientY-lastTapY)<24){lastTapTime=-Infinity;releaseSystemPivot();return;}
+ lastTapTime=now;lastTapX=e.clientX;lastTapY=e.clientY;
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
  camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
@@ -251,7 +258,7 @@ function updateZoomIndicator(){
  const metres=camera.position.distanceTo(controls.target)*(local?LOCAL_METRES_PER_UNIT:Number(LIGHT_YEAR));
  const ly=Number(LIGHT_YEAR),au=Number(AU);
  const [value,unit]:[number,string]=metres>=ly?[metres/ly,'ly']:metres>=au*.01?[metres/au,'AU']:metres>=1000?[metres/1000,'km']:[metres,'m'];
- const label='Zoom: '+value.toPrecision(4)+' '+unit;
+ const label='Zoom: '+value.toLocaleString('en-US',{maximumSignificantDigits:5})+' '+unit;
  if(zoomDistance.value!==label)zoomDistance.value=label;
  const progress=Math.max(0,Math.min(1,(24-Math.log10(Math.max(1,metres)))/24));
  zoomFill.style.width=(progress*100)+'%';
