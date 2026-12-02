@@ -28,5 +28,13 @@ export function createTraffic(){
   }
   if(p)p.needsUpdate=true;if(l)l.needsUpdate=true;
  }
- return {group,configure,update};
+ function pose(index:number,seconds:number,position:Vector3,direction:Vector3){
+ if(index<0||index>=count)return false;
+ const phase=(phases[index]+seconds*rates[index])%2,t=phase<=1?phase:2-phase,k=index*3;
+ direction.set(ends[k]-starts[k],ends[k+1]-starts[k+1],ends[k+2]-starts[k+2]);
+ position.set(starts[k],starts[k+1],starts[k+2]).addScaledVector(direction,t);
+ if(direction.lengthSq()===0)direction.set(0,0,-1);
+ direction.normalize().multiplyScalar(phase<=1?1:-1);return true;
+ }
+ return {group,configure,update,pose,points};
 }
