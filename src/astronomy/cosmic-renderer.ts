@@ -14,9 +14,9 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  const geometry=new BufferGeometry();
  for(const [name,data,size] of [['position',positions,3],['radiusLY',sizes,1],['angle',angles,1],['kind',kinds,1]] as const)geometry.setAttribute(name,new Float32BufferAttribute(data,size));
  geometry.setAttribute('galaxyIndex',new Float32BufferAttribute(positions.filter((_,i)=>i%3===0).map((_,i)=>i),1));
- const material=new ShaderMaterial({uniforms:{height:{value:1},observer:{value:new Vector3()},activeGalaxy:{value:0},brightness:{value:1},sizeScale:{value:1},detail:{value:1}},vertexShader:`
+ const material=new ShaderMaterial({uniforms:{height:{value:1},observer:{value:new Vector3()},activeGalaxy:{value:0},activeBlend:{value:1},brightness:{value:1},sizeScale:{value:1},detail:{value:1}},vertexShader:`
  attribute float radiusLY,angle,kind,galaxyIndex;
- uniform float activeGalaxy;
+ uniform float activeGalaxy,activeBlend;
  uniform vec3 observer;
  uniform float height,sizeScale;
  varying float vAngle,vKind,vLight,vUnresolved;
@@ -27,11 +27,11 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  float angularSize=2.*atan(radiusLY/d);
  vec4 p=modelViewMatrix*vec4(delta/d*900000.,1.);
  gl_Position=projectionMatrix*p;
- if(abs(galaxyIndex-activeGalaxy)<.5){gl_Position=vec4(2.,2.,2.,1.);}
+ 
  float apparent=angularSize*height*projectionMatrix[1][1]*.5*sizeScale;
  vUnresolved=1.-smoothstep(1.,4.,apparent);
  gl_PointSize=clamp(apparent,2.,64.);
- vLight=mix(vLight,.38,vUnresolved);
+ vLight=mix(vLight,.38,vUnresolved); if(abs(galaxyIndex-activeGalaxy)<.5){vLight*=1.-activeBlend;}
  }`,fragmentShader:`
  uniform float brightness,detail;
  varying float vAngle,vKind,vLight,vUnresolved;
@@ -48,5 +48,5 @@ export function createCosmicRenderer(seed:number,entries=spatialCosmicCatalog(se
  gl_FragColor=vec4(c,(core*.55+disk*.25)*vLight*brightness*(1.-r));
  }`,transparent:true,depthWrite:false,blending:AdditiveBlending});
  const points=new Points(geometry,material);points.frustumCulled=false;points.renderOrder=-10;
- return {points,setAppearance(enabled:boolean,brightness:number,size:number,detail:boolean){points.visible=enabled;material.uniforms.brightness.value=brightness;material.uniforms.sizeScale.value=size;material.uniforms.detail.value=detail?1:0;},setActive(index:number){material.uniforms.activeGalaxy.value=index;},update(cameraPosition:Vector3,height:number,observerLY:Vector3=cameraPosition){points.position.copy(cameraPosition);material.uniforms.observer.value.copy(observerLY);material.uniforms.height.value=height;},dispose(){points.removeFromParent();geometry.dispose();material.dispose();}};
+ return {points,setAppearance(enabled:boolean,brightness:number,size:number,detail:boolean){points.visible=enabled;material.uniforms.brightness.value=brightness;material.uniforms.sizeScale.value=size;material.uniforms.detail.value=detail?1:0;},setActive(index:number){material.uniforms.activeGalaxy.value=index;},setActiveBlend(blend:number){material.uniforms.activeBlend.value=blend;},update(cameraPosition:Vector3,height:number,observerLY:Vector3=cameraPosition){points.position.copy(cameraPosition);material.uniforms.observer.value.copy(observerLY);material.uniforms.height.value=height;},dispose(){points.removeFromParent();geometry.dispose();material.dispose();}};
 }
