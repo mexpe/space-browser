@@ -1,3 +1,4 @@
+import {createTraffic} from './traffic.ts';
 import {pickScreenPoint} from './screen-picking.ts';
 import {spatialCosmicCatalog} from './cosmic-positions.ts';
 import {bodyNavigation} from './body-navigation.ts';
@@ -258,6 +259,20 @@ quality.onchange=updateQuality;
 for(const input of [cosmicEnabled,cosmicBrightness,cosmicSize])input.addEventListener('input',updateCosmic);
 document.querySelector('#settings-reset')!.addEventListener('click',()=>{quality.value='balanced';cosmicEnabled.checked=cosmicEnabled.defaultChecked;cosmicBrightness.value=cosmicBrightness.defaultValue;cosmicSize.value=cosmicSize.defaultValue;updateQuality();});
 window.addEventListener('resize',resize);updateQuality();reset();
+const traffic=createTraffic();scene.add(traffic.group);
+const trafficLabel=document.createElement('label');trafficLabel.textContent='Space traffic ';
+const trafficDensity=document.createElement('select');
+for(const [label,value] of [['Off','0'],['Light · 1,000','1000'],['Medium · 10,000','10000'],['Stress · 100,000','100000']])trafficDensity.add(new Option(label,value));
+trafficDensity.value='1000';trafficLabel.append(trafficDensity);graphics.append(trafficLabel);
+let trafficKey='',trafficLast=-Infinity;
+function updateTraffic(){
+ traffic.group.visible=!local&&!universe&&Number(trafficDensity.value)>0;
+ if(!traffic.group.visible)return;
+ const key=destination.index+'/'+morphology+'/'+trafficDensity.value;
+ const now=performance.now();
+ if(key!==trafficKey){traffic.configure(key,galaxy.points.geometry,Number(trafficDensity.value));trafficKey=key;trafficLast=-Infinity;}
+ if(now-trafficLast>=33){traffic.update(now/1000);trafficLast=now;}
+}
 const zoomDistance=document.querySelector<HTMLOutputElement>('#zoom-distance')!;
 const zoomFill=document.querySelector<HTMLElement>('#zoom-fill')!;
 const zoomLevel=document.querySelector<HTMLElement>('#zoom-level')!;
@@ -287,4 +302,4 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  const proxyRadius=d*Math.tan(camera.fov*Math.PI/360)*2*pixelRadius/Math.max(1,renderer.domElement.height);
  systemProxy.scale.setScalar(Math.max(.000001,proxyRadius));systemProxy.material.opacity=blend;local.group.visible=blend<1;}if(local){galaxy.points.material.uniforms.localSky.value=1;galaxy.points.material.uniforms.skyObserver.value.copy(cosmicObserver).sub(galaxyOrigin);galaxy.points.material.uniforms.skyOrigin.value.copy(systemOriginLY);galaxy.points.frustumCulled=false;}else{galaxy.points.material.uniforms.localSky.value=0;galaxy.points.frustumCulled=true;}if(local||universe)galaxy.glow.visible=false;
  camera.updateMatrixWorld();selectionHUD.style.display='none';if(!local&&!universe&&selected>=0){projectedSelection.copy(marker.position).project(camera);const distance=camera.position.distanceTo(marker.position);if(projectedSelection.z>=-1&&projectedSelection.z<=1&&Math.abs(projectedSelection.x)<1&&Math.abs(projectedSelection.y)<1){selectionHUD.style.display='block';selectionHUD.style.left=((projectedSelection.x+1)*innerWidth/2)+'px';selectionHUD.style.top=((1-projectedSelection.y)*innerHeight/2)+'px';selectionHUD.style.opacity=String(Math.max(0,Math.min(1,(distance-4)/20)));selectionLabel.textContent='System '+galaxy.stars[selected].system;}}
- updateZoomIndicator();renderLocalFrame();});
+ updateTraffic();updateZoomIndicator();renderLocalFrame();});
