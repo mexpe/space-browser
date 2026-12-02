@@ -243,6 +243,20 @@ quality.onchange=updateQuality;
 for(const input of [cosmicEnabled,cosmicBrightness,cosmicSize])input.addEventListener('input',updateCosmic);
 document.querySelector('#settings-reset')!.addEventListener('click',()=>{quality.value='balanced';cosmicEnabled.checked=cosmicEnabled.defaultChecked;cosmicBrightness.value=cosmicBrightness.defaultValue;cosmicSize.value=cosmicSize.defaultValue;updateQuality();});
 window.addEventListener('resize',resize);updateQuality();reset();
+const zoomDistance=document.querySelector<HTMLOutputElement>('#zoom-distance')!;
+const zoomFill=document.querySelector<HTMLElement>('#zoom-fill')!;
+const zoomLevel=document.querySelector<HTMLElement>('#zoom-level')!;
+function updateZoomIndicator(){
+ const metres=camera.position.distanceTo(controls.target)*(local?LOCAL_METRES_PER_UNIT:Number(LIGHT_YEAR));
+ const ly=Number(LIGHT_YEAR),au=Number(AU);
+ const [value,unit]=metres>=ly?[metres/ly,'ly']:metres>=au*.01?[metres/au,'AU']:metres>=1000?[metres/1000,'km']:[metres,'m'];
+ const label='Zoom: '+value.toPrecision(4)+' '+unit;
+ if(zoomDistance.value!==label)zoomDistance.value=label;
+ const progress=Math.max(0,Math.min(1,(24-Math.log10(Math.max(1,metres)))/24));
+ zoomFill.style.width=(progress*100)+'%';
+ const level=universe?'Universe':local?(tracked>=0?'Body':'System'):'Galaxy';
+ if(zoomLevel.textContent!==level)zoomLevel.textContent=level;
+}
 renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0)controls.target.set(0,0,0);controls.update();
  if(local&&tracked>=0&&camera.position.distanceTo(controls.target)>trackedLimits()!.release){tracked=-1;target.value='-1';controls.minDistance=.02;controls.target.set(0,0,0);}
  if(local&&tracked<0&&camera.position.length()>SYSTEM_EXIT_LY*LY_TO_SYSTEM){leave(true);}
@@ -254,4 +268,4 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  }
  galaxy.setGlow(glowEnabled.checked&&quality.value!=='eco',Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local){const star=galaxy.stars[selected];const observer=add(add(destination.origin,star.position),displacement([camera.position.x,camera.position.y,camera.position.z],LOCAL_METRES_PER_UNIT));cosmicObserver.set(...renderVector(observer,Number(LIGHT_YEAR)));}else cosmicObserver.add(galaxyOrigin);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);systemProxy.visible=false;if(local){const d=camera.position.length();const blend=Math.max(0,Math.min(1,(d-3000)/9000));systemProxy.visible=blend>0;systemProxy.scale.setScalar(Math.max(.01,d*.0008));systemProxy.material.opacity=blend;local.group.visible=blend<1;}if(local){galaxy.points.material.uniforms.localSky.value=1;galaxy.points.material.uniforms.skyObserver.value.copy(cosmicObserver).sub(galaxyOrigin);galaxy.points.material.uniforms.skyOrigin.value.copy(systemOriginLY);galaxy.points.frustumCulled=false;}else{galaxy.points.material.uniforms.localSky.value=0;galaxy.points.frustumCulled=true;}if(local||universe)galaxy.glow.visible=false;
  camera.updateMatrixWorld();selectionHUD.style.display='none';if(!local&&!universe&&selected>=0){projectedSelection.copy(marker.position).project(camera);const distance=camera.position.distanceTo(marker.position);if(projectedSelection.z>=-1&&projectedSelection.z<=1&&Math.abs(projectedSelection.x)<1&&Math.abs(projectedSelection.y)<1){selectionHUD.style.display='block';selectionHUD.style.left=((projectedSelection.x+1)*innerWidth/2)+'px';selectionHUD.style.top=((1-projectedSelection.y)*innerHeight/2)+'px';selectionHUD.style.opacity=String(Math.max(0,Math.min(1,(distance-4)/20)));selectionLabel.textContent='System '+galaxy.stars[selected].system;}}
- renderLocalFrame();});
+ updateZoomIndicator();renderLocalFrame();});
