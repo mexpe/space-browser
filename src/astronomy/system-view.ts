@@ -8,6 +8,8 @@ export function createSystemView(id:string){
  const scale=20,extent=Math.max(1,m.outerAU,m.innerAU,...s.planets.map(p=>p.semiMajorAU*1.3),...belts.map(b=>b.outerAU))*scale;
  const targets:{label:string;mesh:Mesh}[]=[];
  const updates:((t:number)=>void)[]=[];
+ const beltUpdates:((t:number)=>void)[]=[];
+ let lastBeltUpdate=-Infinity;
  function body(parent:Group,r:number,color:number,label:string){
   const mesh=new Mesh(new SphereGeometry(r,20,12),new MeshBasicMaterial({color}));
   parent.add(mesh);targets.push({label,mesh});return mesh;
@@ -25,7 +27,7 @@ export function createSystemView(id:string){
  updates.push(t=>{
   const inner=m.innerPeriodSeconds?2*Math.PI*(t%m.innerPeriodSeconds)/m.innerPeriodSeconds:0;
   const outer=m.outerPeriodSeconds?2*Math.PI*(t%m.outerPeriodSeconds)/m.outerPeriodSeconds:0;
-  const innerMass=m.stars.slice(0,2).reduce((a,b)=>a+b.physics.massSolar,0);
+  const innerMass=m.stars[0].physics.massSolar+(m.stars[1]?.physics.massSolar??0);
   const offset=m.count===3?-m.outerAU*m.stars[2].physics.massSolar/m.totalMass:0;
   hosts.forEach((g,i)=>{
    const a=i===0?(m.count>1?-m.innerAU*m.stars[1].physics.massSolar/innerMass:0):m.innerAU*m.stars[0].physics.massSolar/innerMass;
@@ -55,9 +57,10 @@ export function createSystemView(id:string){
   const coords=new Float32Array(sample.length*3),geometry=new BufferGeometry();
   geometry.setAttribute('position',new Float32BufferAttribute(coords,3));
   const points=new Points(geometry,new PointsMaterial({color:0x938879,size:2,sizeAttenuation:false}));points.frustumCulled=false;host.add(points);
-  updates.push(t=>{const a=geometry.getAttribute('position');sample.forEach((s,i)=>{const p=position(s.orbit,t);a.setXYZ(i,p.x,p.y,p.z);});a.needsUpdate=true;});
+  beltUpdates.push(t=>{const a=geometry.getAttribute('position');sample.forEach((s,i)=>{const p=orbitalPosition(s.orbit,t);a.setXYZ(i,p.x*scale,p.y*scale,p.z*scale);});a.needsUpdate=true;});
  });
- function update(t:number){updates.forEach(fn=>fn(t));}
+ function update(t:number,now=0,beltInterval=0){updates.forEach(fn=>fn(t));if(now-lastBeltUpdate>=beltInterval){beltUpdates.forEach(fn=>fn(t));lastBeltUpdate=now;}}
+ function refresh(t:number,now:number){lastBeltUpdate=-Infinity;update(t,now);}
  update(0);
- return {group,targets,extent,update,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
+ return {group,targets,extent,update,refresh,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
 }
