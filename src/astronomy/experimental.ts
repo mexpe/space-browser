@@ -1,4 +1,5 @@
 import {spatialCosmicCatalog} from './cosmic-positions.ts';
+import {bodyNavigation} from './body-navigation.ts';
 import {projectedDiameter,chooseLod} from './multiscale-lod.ts';
 import {renderVector,LIGHT_YEAR} from './coordinates.ts';
 import {createCosmicRenderer} from './cosmic-renderer.ts';
@@ -97,7 +98,26 @@ let systemApproach=false;
 function leave(preserve=false){if(!local)return;const direction=camera.position.clone().sub(controls.target).normalize();local.dispose();local=null;galaxy.points.visible=true;galaxy.glow.visible=true;marker.visible=selected>=0;enter.textContent='Enter system';target.hidden=true;controls.minDistance=2;controls.maxDistance=150000000;reset();if(selected>=0)select(selected);if(preserve){controls.target.copy(marker.position);camera.position.copy(marker.position).addScaledVector(direction,SYSTEM_EXIT_LY);controls.update();systemApproach=true;}}
 function enterSystem(automatic=false){if(universe||local)return;const direction=camera.position.clone().sub(controls.target).normalize();const s=galaxy.stars[selected];if(!s)return;systemOriginLY.copy(marker.position);local=createSystemView(generateSystem(catalog,s.region,s.system,morphology,destination).system.id);scene.add(local.group);galaxy.points.visible=false;galaxy.glow.visible=false;marker.visible=false;details.hidden=true;enter.textContent='Back to galaxy';target.replaceChildren(new Option('System overview','-1'),...local.targets.map((x,i)=>new Option(x.label,String(i))));target.hidden=false;tracked=-1;epoch=performance.now();simulationTime=0;controls.minDistance=.02;controls.maxDistance=800000;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);if(automatic)camera.position.copy(direction).multiplyScalar(Math.max(local.extent*3,4000));controls.update();systemApproach=false;}
 enter.onclick=()=>{if(local)leave();else enterSystem();};
-target.onchange=()=>{if(!local)return;tracked=Number(target.value);if(tracked<0){controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);}else{local.targets[tracked].mesh.getWorldPosition(last);controls.target.copy(last);camera.position.copy(last).add(new Vector3(0,2,3));}controls.update();};
+function trackedLimits(){
+ if(!local||tracked<0)return null;
+ const geometry=local.targets[tracked].mesh.geometry;
+ if(!geometry.boundingSphere)geometry.computeBoundingSphere();
+ return bodyNavigation(geometry.boundingSphere!.radius,local.extent);
+}
+target.onchange=()=>{
+ if(!local)return;
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ const distance=camera.position.distanceTo(controls.target);
+ tracked=Number(target.value);
+ if(tracked<0){controls.minDistance=.02;controls.target.set(0,0,0);camera.position.set(0,local.extent*1.6,local.extent*1.6);}
+ else{
+  const limits=trackedLimits()!;
+  local.targets[tracked].mesh.getWorldPosition(last);
+  controls.target.copy(last);controls.minDistance=limits.minimum;
+  camera.position.copy(last).addScaledVector(direction,Math.max(limits.minimum,Math.min(distance,limits.initial)));
+ }
+ controls.update();
+};
 function select(i:number){
  if(universe)return;
  const s=galaxy.stars[i];if(!s)return;
@@ -180,6 +200,7 @@ for(const input of [cosmicEnabled,cosmicBrightness,cosmicSize])input.addEventLis
 document.querySelector('#settings-reset')!.addEventListener('click',()=>{quality.value='balanced';cosmicEnabled.checked=cosmicEnabled.defaultChecked;cosmicBrightness.value=cosmicBrightness.defaultValue;cosmicSize.value=cosmicSize.defaultValue;updateQuality();});
 window.addEventListener('resize',resize);updateQuality();reset();
 renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}controls.update();
+ if(local&&tracked>=0&&camera.position.distanceTo(controls.target)>trackedLimits()!.release){tracked=-1;target.value='-1';controls.minDistance=.02;}
  if(local&&tracked<0&&camera.position.distanceTo(controls.target)>Math.max(local.extent*12,12000)){leave(true);}
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
  if(!local){
