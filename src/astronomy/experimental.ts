@@ -217,40 +217,25 @@ function releaseSystemPivot(){
  controls.update();status.textContent='Universe · Free navigation';return;}
  selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
 }
-// Free dolly translates both camera and its geometric pivot.
-const freeDirection=new Vector3();
-const freeTouches=new Map<number,Vector2>();
-let previousPinch=0;
+// Keep native OrbitControls gestures and damping. Convert only its radial
+// zoom component into a forward translation after each animation update.
+const freeOffset=new Vector3();
+let freeRadius=0;
 function freeNavigation(){return controls.enablePan&&!pendingSystemPivot&&!systemApproach&&(!local||tracked<0)&&(!universe||cosmicTarget<0);}
-function freeDolly(amount:number){
- if(!freeNavigation()||!Number.isFinite(amount))return;
- const scale=Math.max(controls.minDistance,camera.position.distanceTo(controls.target));
- const step=scale*Math.expm1(Math.max(-.35,Math.min(.35,amount)));
- camera.getWorldDirection(freeDirection);
- camera.position.addScaledVector(freeDirection,step);
- controls.target.addScaledVector(freeDirection,step);
+function updateNavigationControls(){
+ const free=freeNavigation();
+ const before=camera.position.distanceTo(controls.target);
  controls.update();
+ const after=camera.position.distanceTo(controls.target);
+ if(!free||!freeNavigation()||before<=0||after<=0){freeRadius=0;return;}
+ if(!freeRadius)freeRadius=before;
+ // Restore the orbit radius without changing the camera position or view.
+ // Only zoom changes the radius; rotation and pan retain native behaviour.
+ if(Math.abs(after-freeRadius)>Math.max(1e-12,freeRadius*1e-10)){
+  freeOffset.copy(controls.target).sub(camera.position).normalize();
+  controls.target.copy(camera.position).addScaledVector(freeOffset,freeRadius);
+ }
 }
-renderer.domElement.addEventListener('wheel',e=>{
- if(!freeNavigation())return;
- e.preventDefault();e.stopImmediatePropagation();
- freeDolly(-e.deltaY*(e.deltaMode===1?.04:e.deltaMode===2?.5:.0015));
-},{capture:true,passive:false});
-function pinchDistance(){const p=[...freeTouches.values()];return p.length===2?p[0].distanceTo(p[1]):0;}
-renderer.domElement.addEventListener('pointerdown',e=>{
- if(e.pointerType!=='touch')return;
- freeTouches.set(e.pointerId,new Vector2(e.clientX,e.clientY));previousPinch=pinchDistance();
- if(freeNavigation()&&freeTouches.size===2)controls.enableZoom=false;
-},{capture:true});
-renderer.domElement.addEventListener('pointermove',e=>{
- const p=freeTouches.get(e.pointerId);if(!p)return;
- p.set(e.clientX,e.clientY);const next=pinchDistance();
- if(freeNavigation()&&next>0&&previousPinch>0){controls.enableZoom=false;freeDolly(Math.log(next/previousPinch));}
- previousPinch=next;
-},{capture:true});
-function endFreeTouch(e:PointerEvent){freeTouches.delete(e.pointerId);previousPinch=pinchDistance();controls.enableZoom=true;}
-renderer.domElement.addEventListener('pointerup',endFreeTouch,{capture:true});
-renderer.domElement.addEventListener('pointercancel',endFreeTouch,{capture:true});
 const pickVector=new Vector3();
 function* projectedStars(rect:DOMRect){
  const positions=galaxy.points.geometry.getAttribute('position');
@@ -306,7 +291,7 @@ function updateZoomIndicator(){
  const level=universe?'Universe':local?(tracked>=0?'Body':'System'):'Galaxy';
  if(zoomLevel.textContent!==level)zoomLevel.textContent=level;
 }
-renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0&&!controls.enablePan)controls.target.set(0,0,0);controls.update();
+renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0&&!controls.enablePan)controls.target.set(0,0,0);updateNavigationControls();
  if(local&&tracked>=0&&camera.position.distanceTo(controls.target)>trackedLimits()!.release){tracked=-1;target.value='-1';controls.minDistance=.02;controls.target.set(0,0,0);}
  if(local&&tracked<0&&camera.position.length()>SYSTEM_EXIT_LY*LY_TO_SYSTEM){leave(true);}
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
