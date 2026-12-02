@@ -1,3 +1,4 @@
+import {pickScreenPoint} from './screen-picking.ts';
 import {spatialCosmicCatalog} from './cosmic-positions.ts';
 import {bodyNavigation} from './body-navigation.ts';
 import {projectedDiameter,chooseLod} from './multiscale-lod.ts';
@@ -199,17 +200,25 @@ function showDestination(index:number){const g=destinations[index];destinationSe
 
 const ray=new Raycaster(),pointer=new Vector2(),start=new Vector2();
 let moved=false,active=new Set<number>();
-renderer.domElement.addEventListener('pointerdown',e=>{active.add(e.pointerId);if(active.size===1){start.set(e.clientX,e.clientY);moved=false;}else moved=true;});
-renderer.domElement.addEventListener('pointermove',e=>{if(active.has(e.pointerId)&&start.distanceTo(new Vector2(e.clientX,e.clientY))>6)moved=true;});
+let tapSlop=6;
+const pickVector=new Vector3();
+function* projectedStars(rect:DOMRect){
+ const positions=galaxy.points.geometry.getAttribute('position');
+ for(let i=0;i<positions.count;i++){
+  pickVector.fromBufferAttribute(positions,i).project(camera);
+  yield {index:i,x:(pickVector.x+1)*rect.width/2,y:(1-pickVector.y)*rect.height/2,z:pickVector.z};
+ }
+}
+renderer.domElement.addEventListener('pointerdown',e=>{active.add(e.pointerId);if(active.size===1){tapSlop=e.pointerType==='touch'?10:5;start.set(e.clientX,e.clientY);moved=false;}else moved=true;});
+renderer.domElement.addEventListener('pointermove',e=>{if(active.has(e.pointerId)&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)moved=true;});
 renderer.domElement.addEventListener('pointercancel',e=>{active.delete(e.pointerId);moved=true;});
 renderer.domElement.addEventListener('pointerup',e=>{
- active.delete(e.pointerId);if(moved||active.size)return;
+ if(!active.delete(e.pointerId)||moved||active.size||e.button!==0||Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return;
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
- ray.setFromCamera(pointer,camera);
+ camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
  if(local){if(!local.group.visible)return;const hit=ray.intersectObjects(local.targets.map(t=>t.mesh))[0];if(hit){target.value=String(local.targets.findIndex(t=>t.mesh===hit.object));target.onchange?.(new Event('change'));}return;}
- ray.params.Points!.threshold=Math.max(2,camera.position.distanceTo(controls.target)*.004);
- const hit=universe?undefined:ray.intersectObject(galaxy.points)[0];if(hit?.index!==undefined){select(hit.index);return;}
+ const picked=universe?-1:pickScreenPoint(projectedStars(rect),e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?16:7);if(picked>=0){select(picked);return;}
  if(!cosmic.points.visible)return;
  const direction=new Vector3();let best=-1,score=Math.cos(.012);for(const g of destinations){if(!universe&&g.index===destination.index)continue;const dir=direction.copy(destinationVectors[g.index]).sub(cosmicObserver).normalize();const dot=dir.dot(ray.ray.direction);if(dot>score){score=dot;best=g.index;}}if(best>=0){showDestination(best);if(universe){cosmicTarget=best;controls.target.copy(destinationVectors[best]).sub(galaxyOrigin);controls.update();}}
 });
