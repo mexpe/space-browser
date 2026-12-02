@@ -234,12 +234,14 @@ renderer.domElement.addEventListener('pointermove',e=>{if(active.has(e.pointerId
 renderer.domElement.addEventListener('pointercancel',e=>{active.delete(e.pointerId);moved=true;});
 renderer.domElement.addEventListener('pointerup',e=>{
  if(!active.delete(e.pointerId)||moved||active.size||e.button!==0||Math.hypot(e.clientX-start.x,e.clientY-start.y)>tapSlop)return;
+ if(shipView)return;
  const now=performance.now();
  if(now-lastTapTime<320&&Math.hypot(e.clientX-lastTapX,e.clientY-lastTapY)<24){lastTapTime=-Infinity;releaseSystemPivot();return;}
  lastTapTime=now;lastTapX=e.clientX;lastTapY=e.clientY;
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
  camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);
+ if(shipPick.checked&&!local&&!universe){const i=pickShip(rect,e.clientX-rect.left,e.clientY-rect.top);if(i>=0){shipNumber.value=String(i+1);status.textContent='Ship '+(i+1)+' selected';return;}}
  if(local){if(!local.group.visible)return;const hit=ray.intersectObjects(local.targets.map(t=>t.mesh))[0];if(hit){target.value=String(local.targets.findIndex(t=>t.mesh===hit.object));target.onchange?.(new Event('change'));}return;}
  const picked=universe?-1:pickScreenPoint(projectedStars(rect),e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?7:4);if(picked>=0){if(picked!==selected||(!pendingSystemPivot&&!systemApproach))select(picked);return;}
  if(!cosmic.points.visible)return;
@@ -264,7 +266,39 @@ const trafficLabel=document.createElement('label');trafficLabel.textContent='Spa
 const trafficDensity=document.createElement('select');
 for(const [label,value] of [['Off','0'],['Light · 1,000','1000'],['Medium · 10,000','10000'],['Stress · 100,000','100000']])trafficDensity.add(new Option(label,value));
 trafficDensity.value='1000';trafficLabel.append(trafficDensity);graphics.append(trafficLabel);
-let trafficKey='',trafficLast=-Infinity;
+let trafficKey='',trafficLast=-Infinity,shipIndex=-1,shipView=false;
+const shipPosition=new Vector3(),shipDirection=new Vector3(),shipSavedPosition=new Vector3(),shipSavedTarget=new Vector3();
+const shipPanel=document.createElement('div');shipPanel.style.cssText='display:flex;flex-wrap:wrap;gap:4px';
+const shipNumber=document.createElement('input');shipNumber.type='number';shipNumber.min='1';shipNumber.value='1';shipNumber.style.width='75px';shipNumber.setAttribute('aria-label','Ship number');
+const shipButton=document.createElement('button');shipButton.textContent='Ship view';
+const shipRandom=document.createElement('button');shipRandom.textContent='Random ship';
+shipPanel.append(shipNumber,shipButton,shipRandom);trafficLabel.after(shipPanel);
+function exitShipView(){
+ if(!shipView)return;shipView=false;controls.enabled=true;camera.position.copy(shipSavedPosition);controls.target.copy(shipSavedTarget);controls.update();shipButton.textContent='Ship view';status.textContent='Galaxy · Ship view ended';
+}
+function startShipView(index:number){
+ if(local||universe||index<0||index>=Number(trafficDensity.value)||!traffic.group.visible)return;
+ if(!shipView){shipSavedPosition.copy(camera.position);shipSavedTarget.copy(controls.target);}
+ shipIndex=index;shipView=true;controls.enabled=false;shipNumber.value=String(index+1);shipButton.textContent='Exit ship view';status.textContent='Ship '+(index+1)+' · Onboard view';
+}
+shipButton.onclick=()=>{if(shipView)exitShipView();else startShipView(Math.floor(Number(shipNumber.value))-1);};
+shipRandom.onclick=()=>startShipView(Math.floor(Math.random()*Number(trafficDensity.value)));
+trafficDensity.addEventListener('change',exitShipView);
+for(const button of [travelButton,homeButton,enter,focus])button.addEventListener('click',exitShipView,{capture:true});
+document.querySelector('#reset')!.addEventListener('click',exitShipView,{capture:true});
+morphologySelect.addEventListener('change',exitShipView,{capture:true});
+function updateShipView(){
+ if(!shipView)return;
+ if(!traffic.pose(shipIndex,performance.now()/1000,shipPosition,shipDirection)){exitShipView();return;}
+ camera.position.copy(shipPosition);camera.lookAt(shipPosition.clone().add(shipDirection));camera.updateMatrixWorld(true);
+}
+function pickShip(rect:DOMRect,x:number,y:number){
+ if(!traffic.group.visible)return -1;
+ const p=traffic.points.geometry.getAttribute('position');if(!p)return -1;
+ const v=new Vector3();
+ return pickScreenPoint((function*(){for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).project(camera);yield {index:i,x:(v.x+1)*rect.width/2,y:(1-v.y)*rect.height/2,z:v.z};}})(),x,y,7);
+}
+const shipPick=document.createElement('input');shipPick.type='checkbox';const shipPickLabel=document.createElement('label');shipPickLabel.append(shipPick,' Select ships by tap');shipPanel.append(shipPickLabel);
 function updateTraffic(){
  traffic.group.visible=!local&&!universe&&Number(trafficDensity.value)>0;
  if(!traffic.group.visible)return;
@@ -287,11 +321,11 @@ function updateZoomIndicator(){
  const level=universe?'Universe':local?(tracked>=0?'Body':'System'):'Galaxy';
  if(zoomLevel.textContent!==level)zoomLevel.textContent=level;
 }
-renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0&&!controls.enablePan)controls.target.set(0,0,0);controls.update();
+renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0&&!controls.enablePan)controls.target.set(0,0,0);if(!shipView)controls.update();
  if(local&&tracked>=0&&camera.position.distanceTo(controls.target)>trackedLimits()!.release){tracked=-1;target.value='-1';controls.minDistance=.02;controls.target.set(0,0,0);}
  if(local&&tracked<0&&camera.position.length()>SYSTEM_EXIT_LY*LY_TO_SYSTEM){leave(true);}
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
- if(!local){
+ if(!local&&!shipView){
   const activeDistance=camera.position.length();
   if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=true;cosmicTarget=destination.index;controls.target.set(0,0,0);controls.enablePan=false;status.textContent='Universe · Select a galaxy and zoom in';}
   if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else travel(cosmicTarget,undefined,true);}}
@@ -302,4 +336,4 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  const proxyRadius=d*Math.tan(camera.fov*Math.PI/360)*2*pixelRadius/Math.max(1,renderer.domElement.height);
  systemProxy.scale.setScalar(Math.max(.000001,proxyRadius));systemProxy.material.opacity=blend;local.group.visible=blend<1;}if(local){galaxy.points.material.uniforms.localSky.value=1;galaxy.points.material.uniforms.skyObserver.value.copy(cosmicObserver).sub(galaxyOrigin);galaxy.points.material.uniforms.skyOrigin.value.copy(systemOriginLY);galaxy.points.frustumCulled=false;}else{galaxy.points.material.uniforms.localSky.value=0;galaxy.points.frustumCulled=true;}if(local||universe)galaxy.glow.visible=false;
  camera.updateMatrixWorld();selectionHUD.style.display='none';if(!local&&!universe&&selected>=0){projectedSelection.copy(marker.position).project(camera);const distance=camera.position.distanceTo(marker.position);if(projectedSelection.z>=-1&&projectedSelection.z<=1&&Math.abs(projectedSelection.x)<1&&Math.abs(projectedSelection.y)<1){selectionHUD.style.display='block';selectionHUD.style.left=((projectedSelection.x+1)*innerWidth/2)+'px';selectionHUD.style.top=((1-projectedSelection.y)*innerHeight/2)+'px';selectionHUD.style.opacity=String(Math.max(0,Math.min(1,(distance-4)/20)));selectionLabel.textContent='System '+galaxy.stars[selected].system;}}
- updateTraffic();updateZoomIndicator();renderLocalFrame();});
+ updateTraffic();updateShipView();if(shipView)cosmic.update(camera.position,renderer.domElement.height,cosmicObserver.copy(camera.position).add(galaxyOrigin));updateZoomIndicator();renderLocalFrame();});
