@@ -93,6 +93,7 @@ const cosmicObserver=new Vector3();
 const localFrame=new FloatingOrigin();
 const renderCamera=camera.clone();
 const renderOffset=new Vector3();
+const renderSavedPositions=[new Vector3(),new Vector3(),new Vector3()];
 const LOCAL_METRES_PER_UNIT=Number(AU)/20;
 function renderLocalFrame(){
  if(!local){renderer.render(scene,camera);return;}
@@ -101,7 +102,8 @@ function renderLocalFrame(){
  renderOffset.set(...renderVector(localFrame.origin,LOCAL_METRES_PER_UNIT));
  renderCamera.copy(camera,false);renderCamera.position.sub(renderOffset);renderCamera.updateMatrixWorld(true);
  const shifted=[local.group,systemProxy,cosmic.points];
- const saved=shifted.map(object=>object.position.clone());
+ const saved=renderSavedPositions;
+ shifted.forEach((object,i)=>saved[i].copy(object.position));
  for(const object of shifted)object.position.sub(renderOffset);
  try{renderer.render(scene,renderCamera);}finally{
   shifted.forEach((object,i)=>{object.position.copy(saved[i]);object.updateMatrixWorld(true);});
@@ -241,7 +243,7 @@ quality.onchange=updateQuality;
 for(const input of [cosmicEnabled,cosmicBrightness,cosmicSize])input.addEventListener('input',updateCosmic);
 document.querySelector('#settings-reset')!.addEventListener('click',()=>{quality.value='balanced';cosmicEnabled.checked=cosmicEnabled.defaultChecked;cosmicBrightness.value=cosmicBrightness.defaultValue;cosmicSize.value=cosmicSize.defaultValue;updateQuality();});
 window.addEventListener('resize',resize);updateQuality();reset();
-renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;local.update(simulationTime);if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0)controls.target.set(0,0,0);controls.update();
+renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0)controls.target.set(0,0,0);controls.update();
  if(local&&tracked>=0&&camera.position.distanceTo(controls.target)>trackedLimits()!.release){tracked=-1;target.value='-1';controls.minDistance=.02;controls.target.set(0,0,0);}
  if(local&&tracked<0&&camera.position.length()>SYSTEM_EXIT_LY*LY_TO_SYSTEM){leave(true);}
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
