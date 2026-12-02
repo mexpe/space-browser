@@ -217,6 +217,40 @@ function releaseSystemPivot(){
  controls.update();status.textContent='Universe · Free navigation';return;}
  selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
 }
+// Free dolly translates both camera and its geometric pivot.
+const freeDirection=new Vector3();
+const freeTouches=new Map<number,Vector2>();
+let previousPinch=0;
+function freeNavigation(){return controls.enablePan&&!pendingSystemPivot&&!systemApproach&&(!local||tracked<0)&&(!universe||cosmicTarget<0);}
+function freeDolly(amount:number){
+ if(!freeNavigation()||!Number.isFinite(amount))return;
+ const scale=Math.max(controls.minDistance,camera.position.distanceTo(controls.target));
+ const step=scale*Math.expm1(Math.max(-.35,Math.min(.35,amount)));
+ camera.getWorldDirection(freeDirection);
+ camera.position.addScaledVector(freeDirection,step);
+ controls.target.addScaledVector(freeDirection,step);
+ controls.update();
+}
+renderer.domElement.addEventListener('wheel',e=>{
+ if(!freeNavigation())return;
+ e.preventDefault();e.stopImmediatePropagation();
+ freeDolly(-e.deltaY*(e.deltaMode===1?.04:e.deltaMode===2?.5:.0015));
+},{capture:true,passive:false});
+function pinchDistance(){const p=[...freeTouches.values()];return p.length===2?p[0].distanceTo(p[1]):0;}
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch')return;
+ freeTouches.set(e.pointerId,new Vector2(e.clientX,e.clientY));previousPinch=pinchDistance();
+ if(freeNavigation()&&freeTouches.size===2)controls.enableZoom=false;
+},{capture:true});
+renderer.domElement.addEventListener('pointermove',e=>{
+ const p=freeTouches.get(e.pointerId);if(!p)return;
+ p.set(e.clientX,e.clientY);const next=pinchDistance();
+ if(freeNavigation()&&next>0&&previousPinch>0){controls.enableZoom=false;freeDolly(Math.log(next/previousPinch));}
+ previousPinch=next;
+},{capture:true});
+function endFreeTouch(e:PointerEvent){freeTouches.delete(e.pointerId);previousPinch=pinchDistance();controls.enableZoom=true;}
+renderer.domElement.addEventListener('pointerup',endFreeTouch,{capture:true});
+renderer.domElement.addEventListener('pointercancel',endFreeTouch,{capture:true});
 const pickVector=new Vector3();
 function* projectedStars(rect:DOMRect){
  const positions=galaxy.points.geometry.getAttribute('position');
@@ -278,7 +312,7 @@ renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationT
  if(!local&&!universe&&selected>=0&&systemApproach&&camera.position.distanceTo(marker.position)<=SYSTEM_ENTRY_LY){enterSystem(true);}
  if(!local){
   const activeDistance=camera.position.length();
-  if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=true;cosmicTarget=destination.index;controls.target.set(0,0,0);controls.enablePan=false;status.textContent='Universe · Select a galaxy and zoom in';}
+  if(!universe&&chooseLod(projectedDiameter(destination.radiusLY,activeDistance,innerHeight),2)<2){setUniverse(true);pendingSystemPivot=false;systemApproach=false;controls.enablePan=true;cosmicTarget=controls.enablePan?-1:destination.index;status.textContent='Universe · Free navigation';}
   if(universe&&cosmicTarget>=0){const distance=camera.position.clone().add(galaxyOrigin).distanceTo(destinationVectors[cosmicTarget]);if(chooseLod(projectedDiameter(destinations[cosmicTarget].radiusLY,distance,innerHeight),1)>=2){if(cosmicTarget===destination.index)setUniverse(false);else travel(cosmicTarget,undefined,true);}}
  }
  galaxy.setGlow(glowEnabled.checked&&quality.value!=='eco',Number(glowStrength.value)/100,camera.position.distanceTo(controls.target),renderer.getPixelRatio());marker.scale.setScalar(Math.max(2,camera.position.distanceTo(marker.position)*.012));cosmicObserver.copy(camera.position);if(local){const star=galaxy.stars[selected];const observer=add(add(destination.origin,star.position),displacement([camera.position.x,camera.position.y,camera.position.z],LOCAL_METRES_PER_UNIT));cosmicObserver.set(...renderVector(observer,Number(LIGHT_YEAR)));}else cosmicObserver.add(galaxyOrigin);cosmic.update(camera.position,renderer.domElement.height,cosmicObserver);systemProxy.visible=false;if(local){const d=camera.position.length();const blend=Math.max(0,Math.min(1,(d-3000)/9000));systemProxy.visible=blend>0;const geometry=galaxy.points.geometry;
