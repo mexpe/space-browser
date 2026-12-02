@@ -249,7 +249,7 @@ const zoomLevel=document.querySelector<HTMLElement>('#zoom-level')!;
 function updateZoomIndicator(){
  const metres=camera.position.distanceTo(controls.target)*(local?LOCAL_METRES_PER_UNIT:Number(LIGHT_YEAR));
  const ly=Number(LIGHT_YEAR),au=Number(AU);
- const [value,unit]=metres>=ly?[metres/ly,'ly']:metres>=au*.01?[metres/au,'AU']:metres>=1000?[metres/1000,'km']:[metres,'m'];
+ const [value,unit]:[number,string]=metres>=ly?[metres/ly,'ly']:metres>=au*.01?[metres/au,'AU']:metres>=1000?[metres/1000,'km']:[metres,'m'];
  const label='Zoom: '+value.toPrecision(4)+' '+unit;
  if(zoomDistance.value!==label)zoomDistance.value=label;
  const progress=Math.max(0,Math.min(1,(24-Math.log10(Math.max(1,metres)))/24));
