@@ -1,3 +1,4 @@
+import {rockySurface} from './rocky-surface.ts';
 import {Group,Mesh,SphereGeometry,MeshBasicMaterial,LineLoop,LineBasicMaterial,BufferGeometry,Vector3,RingGeometry,DoubleSide,Points,PointsMaterial,Float32BufferAttribute} from 'three';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
 import {planetarySystem} from './planetary-systems.ts';
@@ -39,7 +40,11 @@ export function createSystemView(id:string){
  s.planets.forEach((p,i)=>{
   const g=new Group();host.add(g);track(host,p.orbit);
   const radius=Math.min(.32,Math.max(.06,p.radiusEarth*.035));
-  body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.kind);
+  const planet=body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.properties.surface);
+  if(p.properties.surface==='rocky'||p.properties.surface==='desert'){
+   planet.geometry.dispose();planet.geometry=rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert');
+   planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
+  }
   updates.push(t=>g.position.copy(position(p.orbit,t)));
   if(p.satellites.rings){
    const ring=p.satellites.rings,ratio=radius/(p.radiusEarth*6371000);
