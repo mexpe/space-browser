@@ -1,3 +1,4 @@
+import {regionalFocus} from './regional-surface.ts';
 import {surfaceLod,surfaceSegments} from './surface-lod.ts';
 import type {BufferGeometry as SurfaceGeometry} from 'three';
 import {moonProperties} from './moon-properties.ts';
@@ -16,25 +17,27 @@ export function createSystemView(id:string){
  const updates:((t:number)=>void)[]=[];
  const beltUpdates:((t:number)=>void)[]=[];
  let lastBeltUpdate=-Infinity;
- const surfaces:{mesh:Mesh;radius:number;level:number;build:(w:number,h:number)=>SurfaceGeometry}[]=[];
+ const surfaces:{mesh:Mesh;radius:number;level:number;focus?:Vector3;build:(w:number,h:number,focus?:Vector3)=>SurfaceGeometry}[]=[];
  const center=new Vector3();
  let lastDetail=-Infinity;
- function registerSurface(mesh:Mesh,radius:number,build:(w:number,h:number)=>SurfaceGeometry){
+ function registerSurface(mesh:Mesh,radius:number,build:(w:number,h:number,focus?:Vector3)=>SurfaceGeometry){
   mesh.geometry.dispose();mesh.geometry=build(surfaceSegments[0][0],surfaceSegments[0][1]);surfaces.push({mesh,radius,level:0,build});
  }
  function updateDetail(observer:Vector3,viewportHeight:number,fov:number,quality:string,now:number){
   if(now-lastDetail<150)return;lastDetail=now;
-  let candidate:typeof surfaces[number]|undefined,next=0,best=-Infinity;
+  let candidate:typeof surfaces[number]|undefined,next=0,best=-Infinity,focus:Vector3|undefined;
   for(const s of surfaces){
    s.mesh.getWorldPosition(center);
    const distance=observer.distanceTo(center);
    const pixels=s.radius*viewportHeight/(Math.max(s.radius*.1,distance)*Math.tan(fov*Math.PI/360));
    const level=surfaceLod(pixels,s.level,quality);
-   if(level===s.level)continue;
+   const desired=level>=2?regionalFocus(s.mesh.worldToLocal(observer.clone())):undefined;
+   const changed=desired?(!s.focus||desired.dot(s.focus)<.985):!!s.focus;
+   if(level===s.level&&!changed)continue;
    const priority=level<s.level?1e9+s.level:pixels;
-   if(priority>best){candidate=s;next=level;best=priority;}
+   if(priority>best){candidate=s;next=level;best=priority;focus=desired;}
   }
-  if(candidate){const geometry=candidate.build(surfaceSegments[next][0],surfaceSegments[next][1]);candidate.mesh.geometry.dispose();candidate.mesh.geometry=geometry;candidate.level=next;}
+  if(candidate){const geometry=candidate.build(surfaceSegments[next][0],surfaceSegments[next][1],focus);candidate.mesh.geometry.dispose();candidate.mesh.geometry=geometry;candidate.level=next;candidate.focus=focus;}
  }
  function body(parent:Group,r:number,color:number,label:string){
   const mesh=new Mesh(new SphereGeometry(r,20,12),new MeshBasicMaterial({color}));
@@ -67,11 +70,11 @@ export function createSystemView(id:string){
   const radius=Math.min(.32,Math.max(.06,p.radiusEarth*.035));
   const planet=body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.properties.surface);
   if(p.properties.surface==='rocky'||p.properties.surface==='desert'){
-   registerSurface(planet,radius,(w,h)=>rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert',w,h));
+   registerSurface(planet,radius,(w,h,focus)=>rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert',w,h,focus));
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
   else if(p.kind==='rocky'||p.kind==='super-earth'){
-   registerSurface(planet,radius,(w,h)=>worldSurface(radius,p.properties,w,h));
+   registerSurface(planet,radius,(w,h,focus)=>worldSurface(radius,p.properties,w,h,focus));
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
   else {
@@ -93,7 +96,7 @@ export function createSystemView(id:string){
    const q=moonProperties(moon,p.equilibriumK,p.kind==='gas-giant'||p.kind==='ice-giant');
    const moonRadius=Math.max(.012,radius*.15);
    const mesh=body(g,moonRadius,0xffffff,'Planet '+(i+1)+' · Moon '+(j+1)+' · '+q.surface);
-   registerSurface(mesh,moonRadius,(w,h)=>q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,w,h):worldSurface(moonRadius,q,w,h));
+   registerSurface(mesh,moonRadius,(w,h,focus)=>q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,w,h,focus):worldSurface(moonRadius,q,w,h,focus));
    mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
    const magnification=Math.max(1,radius*3/(moon.orbit.semiMajorAU*scale));
    updates.push(t=>{mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification);mesh.rotation.y=Math.atan2(-mesh.position.z,mesh.position.x);});
