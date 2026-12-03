@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {surfaceLod,surfaceSegments} from '../src/astronomy/surface-lod.ts';
+assert.equal(surfaceLod(10,0,'balanced'),0);
+assert.equal(surfaceLod(100,0,'balanced'),1);
+assert.equal(surfaceLod(200,1,'balanced'),2);
+assert.equal(surfaceLod(1000,0,'ultra'),3);
+assert.equal(surfaceLod(1000,3,'eco'),2);
+assert.equal(surfaceLod(40,0,'balanced'),0);
+assert.equal(surfaceLod(40,1,'balanced'),1);
+assert.equal(surfaceLod(10,3,'balanced'),0);
+assert.equal(surfaceSegments.length,4);
+console.log('Surface LOD passed');
