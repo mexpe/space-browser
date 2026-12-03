@@ -32,10 +32,10 @@ export function createSystemView(id:string){
    const distance=observer.distanceTo(center);
    const pixels=s.radius*viewportHeight/(Math.max(s.radius*.1,distance)*Math.tan(fov*Math.PI/360));
    const level=surfaceLod(pixels,s.level,quality);
-   const desired=level>=2?regionalFocus(s.mesh.worldToLocal(observer.clone())):undefined;
-   const changed=desired?(!s.focus||desired.dot(s.focus)<.985):!!s.focus;
    const ratio=distance/s.radius;
-   const depth=level===3&&ratio<1.8?(ratio<1.25?4:3):0;
+   const depth=level===3&&ratio<1.8?Math.min(quality==='ultra'?7:6,Math.max(4,Math.ceil(Math.log2(1/Math.max(.015,ratio-1)))+2)):0;
+   const desired=level>=2?(depth?s.mesh.worldToLocal(observer.clone()).normalize():regionalFocus(s.mesh.worldToLocal(observer.clone()))):undefined;
+   const changed=desired?(!s.focus||desired.dot(s.focus)<Math.cos(depth?Math.pow(2,-depth)*.65:.173)):!!s.focus;
    if(level===s.level&&!changed&&depth===(s.depth??0))continue;
    const priority=level<s.level?1e9+s.level:pixels;
    if(priority>best){candidate=s;next=level;nextDepth=depth;best=priority;focus=desired;}
