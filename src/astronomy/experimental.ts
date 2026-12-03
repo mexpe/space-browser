@@ -269,7 +269,8 @@ function updateZoomIndicator(){
  if(zoomDistance.value!==label)zoomDistance.value=label;
  const progress=Math.max(0,Math.min(1,(24-Math.log10(Math.max(1,metres)))/24));
  zoomFill.style.width=(progress*100)+'%';
- const level=universe?'Universe':local?(tracked>=0?'Body':'System'):'Galaxy';
+ const info=local&&tracked>=0?local.surfaceInfo(local.targets[tracked].mesh):null;
+ const level=info?'LOD '+info.level+' · '+info.vertices.toLocaleString('en-US')+' v'+(info.regional?' · Regional':''):universe?'Universe':local?(tracked>=0?'Body':'System'):'Galaxy';
  if(zoomLevel.textContent!==level)zoomLevel.textContent=level;
 }
 renderer.setAnimationLoop(()=>{if(local){const now=performance.now();simulationTime+=Math.min(now-epoch,250)*86.4*Number(speed.value);epoch=now;const visibleNow=camera.position.length()<12000||tracked>=0;if(visibleNow){if(!local.group.visible)local.refresh(simulationTime,now);else local.update(simulationTime,now,quality.value==='eco'?100:quality.value==='ultra'?0:33);}if(tracked>=0){const next=local.targets[tracked].mesh.getWorldPosition(new Vector3());camera.position.add(next.clone().sub(last));controls.target.copy(next);last.copy(next);}}if(!local&&!universe&&systemApproach&&selected>=0)controls.target.copy(marker.position);else if(local&&tracked<0&&!controls.enablePan)controls.target.set(0,0,0);controls.update();
