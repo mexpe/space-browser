@@ -13,7 +13,7 @@ export function worldSampler(q:Properties){
   const polar=Math.abs(y)+.12*(c.mineral-.5);
   const ice=q.iceFraction>0&&polar>1-q.iceFraction;
   const lava=q.surface==='volcanic'&&Math.abs(c.mineral-.5)<.018+.025*q.geologicalActivity;
-  const biome=ice?'ice':water?'water':lava?'lava':q.surface==='temperate'?'land':q.surface==='frozen'?'frost-rock':'basalt';
+  const biome:'ice'|'water'|'lava'|'land'|'frost-rock'|'basalt'=ice?'ice':water?'water':lava?'lava':q.surface==='temperate'?'land':q.surface==='frozen'?'frost-rock':'basalt';
   return {biome,height:water?sea:t.height,mineral:t.mineral,depth:Math.max(0,sea-t.height)};
  };
 }
