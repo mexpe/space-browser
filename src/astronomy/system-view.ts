@@ -20,7 +20,7 @@ export function createSystemView(id:string){
  const center=new Vector3();
  let lastDetail=-Infinity;
  function registerSurface(mesh:Mesh,radius:number,build:(w:number,h:number)=>SurfaceGeometry){
-  mesh.geometry.dispose();mesh.geometry=build(...surfaceSegments[0]);surfaces.push({mesh,radius,level:0,build});
+  mesh.geometry.dispose();mesh.geometry=build(surfaceSegments[0][0],surfaceSegments[0][1]);surfaces.push({mesh,radius,level:0,build});
  }
  function updateDetail(observer:Vector3,viewportHeight:number,fov:number,quality:string,now:number){
   if(now-lastDetail<150)return;lastDetail=now;
@@ -34,7 +34,7 @@ export function createSystemView(id:string){
    const priority=level<s.level?1e9+s.level:pixels;
    if(priority>best){candidate=s;next=level;best=priority;}
   }
-  if(candidate){const geometry=candidate.build(...surfaceSegments[next]);candidate.mesh.geometry.dispose();candidate.mesh.geometry=geometry;candidate.level=next;}
+  if(candidate){const geometry=candidate.build(surfaceSegments[next][0],surfaceSegments[next][1]);candidate.mesh.geometry.dispose();candidate.mesh.geometry=geometry;candidate.level=next;}
  }
  function body(parent:Group,r:number,color:number,label:string){
   const mesh=new Mesh(new SphereGeometry(r,20,12),new MeshBasicMaterial({color}));
