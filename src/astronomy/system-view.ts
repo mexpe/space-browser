@@ -1,3 +1,4 @@
+import {worldSurface} from './world-surface.ts';
 import {rockySurface} from './rocky-surface.ts';
 import {Group,Mesh,SphereGeometry,MeshBasicMaterial,LineLoop,LineBasicMaterial,BufferGeometry,Vector3,RingGeometry,DoubleSide,Points,PointsMaterial,Float32BufferAttribute} from 'three';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
@@ -43,6 +44,10 @@ export function createSystemView(id:string){
   const planet=body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.properties.surface);
   if(p.properties.surface==='rocky'||p.properties.surface==='desert'){
    planet.geometry.dispose();planet.geometry=rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert');
+   planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
+  }
+  else if(p.kind==='rocky'||p.kind==='super-earth'){
+   planet.geometry.dispose();planet.geometry=worldSurface(radius,p.properties);
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
   updates.push(t=>g.position.copy(position(p.orbit,t)));
