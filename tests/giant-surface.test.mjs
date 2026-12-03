@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {giantMaterial,ringMaterial} from '../src/astronomy/giant-surface.ts';
+const a=giantMaterial(123,false),b=giantMaterial(123,true),c=giantMaterial(123,false);
+assert.equal(a.uniforms.seed.value,c.uniforms.seed.value);
+assert.notEqual(a.uniforms.lightColor.value.getHex(),b.uniforms.lightColor.value.getHex());
+assert.equal(a.uniforms.phase.value,0);
+const ring=ringMaterial(1,2,.6,123);
+assert.equal(ring.uniforms.innerRadius.value,1);
+assert.equal(ring.uniforms.outerRadius.value,2);
+assert.equal(ring.uniforms.opacity.value,.6);
+assert.equal(ring.depthWrite,false);
+for(const m of [a,b,c,ring])m.dispose();
+console.log('Giant materials passed');
