@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {FloatingOrigin} from '../src/astronomy/floating-origin.ts';
+import {position,add,AU} from '../src/astronomy/coordinates.ts';
+const scale=Number(AU)/20;
+const anchor=position([10n**24n,-(10n**24n),0n]);
+const frame=new FloatingOrigin();
+frame.update(anchor,scale,1);
+const point=add(anchor,position([1n,0n,0n]));
+assert.ok(Math.abs(frame.project(point)[0]*scale-1)<1e-12);
+const moved=add(anchor,position([AU,0n,0n]));
+assert.equal(frame.update(moved,scale,1),true);
+assert.ok(Math.abs(frame.project(point)[0]*scale-(1-Number(AU)))<.001);
+console.log('Local render frame precision tests passed');

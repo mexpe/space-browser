@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {projectedDiameter,chooseLod,lodBlend} from '../src/astronomy/multiscale-lod.ts';
+assert.equal(projectedDiameter(0,10,800),0);
+assert.equal(projectedDiameter(10,10,800),Infinity);
+assert.equal(projectedDiameter(1,100,800),projectedDiameter(1e20,1e22,800));
+assert.ok(projectedDiameter(1,10,800)>projectedDiameter(1,100,800));
+assert.deepEqual([0,2,24,160,Infinity].map(p=>chooseLod(p)),[0,1,2,3,3]);
+assert.equal(chooseLod(24,1),1);
+assert.equal(chooseLod(24,2),2);
+assert.equal(chooseLod(28,1),2);
+assert.equal(chooseLod(20,2),1);
+assert.equal(chooseLod(1000,0),3);
+assert.equal(chooseLod(0,3),0);
+assert.equal(lodBlend(0,1),0);
+assert.ok(Math.abs(lodBlend(24,1)-.5)<1e-12);
+assert.equal(lodBlend(Infinity,1),1);
+assert.throws(()=>projectedDiameter(1,10,0),RangeError);
+console.log('Astronomical multiscale LOD tests passed');
