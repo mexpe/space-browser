@@ -31,7 +31,7 @@ export function quadtreeTerrain(radius:number,focus:Vector3,maxDepth=3){
    const list=lines.get(key)??[];list.push({start:Math.min(a[dim],b[dim]),end:Math.max(a[dim],b[dim]),step:t.size/n,ids});lines.set(key,list);
   }
  }
- for(const list of lines.values())for(const fine of list)for(let i=1;i<n;i++){
+ for(const list of lines.values())for(const fine of list)for(let i=0;i<=n;i++){
   const x=fine.start+i*fine.step;
   const coarse=list.filter(e=>e.step>fine.step&&x>e.start&&x<e.end).sort((a,b)=>b.step-a.step)[0];
   if(!coarse)continue;
