@@ -2,7 +2,7 @@ import {regionalSphere} from './regional-surface.ts';
 import {Float32BufferAttribute,Color,Vector3} from 'three';
 import {rockyTerrain} from './rocky-terrain.ts';
 export function rockySurface(radius:number,seed:number,desert:boolean,width=96,height=64,focus?:Vector3){
- const geometry=regionalSphere(radius,width,height,focus),p=geometry.getAttribute('position'),terrain=rockyTerrain(seed);
+ const geometry=regionalSphere(radius,width,height,focus),p=geometry.getAttribute('position'),terrain=rockyTerrain(seed,desert);
  const colors=new Float32Array(p.count*3),v=new Vector3(),color=new Color();
  const low=new Color(desert?0x805034:0x514b47),high=new Color(desert?0xe4bc81:0xbdb5a8);
  for(let i=0;i<p.count;i++){
