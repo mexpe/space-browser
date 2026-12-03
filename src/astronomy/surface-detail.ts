@@ -16,9 +16,10 @@ export function surfaceDetail(seed:number,desert:boolean){
  vec3 d=normalize(terrainDirection);
  float footprint=max(length(dFdx(d)),length(dFdy(d)));
  float detail=0.;
- for(int i=0;i<5;i++){
+ for(int i=0;i<9;i++){
  float freq=18.*pow(2.5,float(i));
  float fade=1.-smoothstep(.2,.8,footprint*freq);
+ if(fade<.001)break;
  detail+=(terrainNoise(d*freq)-.5)*fade*(.35/pow(1.45,float(i)));
  }
  float dunePhase=dot(d,vec3(91.,173.,57.))+terrainNoise(d*14.)*8.;
@@ -29,6 +30,6 @@ export function surfaceDetail(seed:number,desert:boolean){
  diffuseColor.rgb*=clamp(1.+detail+dunes+relief,.45,1.6);
  `);
  };
- material.customProgramCacheKey=()=> 'surface-detail-v2';
+ material.customProgramCacheKey=()=> 'surface-detail-v3';
  return material;
 }
