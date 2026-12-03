@@ -1,3 +1,5 @@
+import {surfaceLod,surfaceSegments} from './surface-lod.ts';
+import type {BufferGeometry as SurfaceGeometry} from 'three';
 import {moonProperties} from './moon-properties.ts';
 import {giantMaterial,ringMaterial} from './giant-surface.ts';
 import {worldSurface} from './world-surface.ts';
@@ -14,6 +16,26 @@ export function createSystemView(id:string){
  const updates:((t:number)=>void)[]=[];
  const beltUpdates:((t:number)=>void)[]=[];
  let lastBeltUpdate=-Infinity;
+ const surfaces:{mesh:Mesh;radius:number;level:number;build:(w:number,h:number)=>SurfaceGeometry}[]=[];
+ const center=new Vector3();
+ let lastDetail=-Infinity;
+ function registerSurface(mesh:Mesh,radius:number,build:(w:number,h:number)=>SurfaceGeometry){
+  mesh.geometry.dispose();mesh.geometry=build(...surfaceSegments[0]);surfaces.push({mesh,radius,level:0,build});
+ }
+ function updateDetail(observer:Vector3,viewportHeight:number,fov:number,quality:string,now:number){
+  if(now-lastDetail<150)return;lastDetail=now;
+  let candidate:typeof surfaces[number]|undefined,next=0,best=-Infinity;
+  for(const s of surfaces){
+   s.mesh.getWorldPosition(center);
+   const distance=observer.distanceTo(center);
+   const pixels=s.radius*viewportHeight/(Math.max(s.radius*.1,distance)*Math.tan(fov*Math.PI/360));
+   const level=surfaceLod(pixels,s.level,quality);
+   if(level===s.level)continue;
+   const priority=level<s.level?1e9+s.level:pixels;
+   if(priority>best){candidate=s;next=level;best=priority;}
+  }
+  if(candidate){const geometry=candidate.build(...surfaceSegments[next]);candidate.mesh.geometry.dispose();candidate.mesh.geometry=geometry;candidate.level=next;}
+ }
  function body(parent:Group,r:number,color:number,label:string){
   const mesh=new Mesh(new SphereGeometry(r,20,12),new MeshBasicMaterial({color}));
   parent.add(mesh);targets.push({label,mesh});return mesh;
@@ -45,11 +67,11 @@ export function createSystemView(id:string){
   const radius=Math.min(.32,Math.max(.06,p.radiusEarth*.035));
   const planet=body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.properties.surface);
   if(p.properties.surface==='rocky'||p.properties.surface==='desert'){
-   planet.geometry.dispose();planet.geometry=rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert');
+   registerSurface(planet,radius,(w,h)=>rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert',w,h));
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
   else if(p.kind==='rocky'||p.kind==='super-earth'){
-   planet.geometry.dispose();planet.geometry=worldSurface(radius,p.properties);
+   registerSurface(planet,radius,(w,h)=>worldSurface(radius,p.properties,w,h));
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
   else {
@@ -71,8 +93,7 @@ export function createSystemView(id:string){
    const q=moonProperties(moon,p.equilibriumK,p.kind==='gas-giant'||p.kind==='ice-giant');
    const moonRadius=Math.max(.012,radius*.15);
    const mesh=body(g,moonRadius,0xffffff,'Planet '+(i+1)+' · Moon '+(j+1)+' · '+q.surface);
-   mesh.geometry.dispose();
-   mesh.geometry=q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,48,32):worldSurface(moonRadius,q,48,32);
+   registerSurface(mesh,moonRadius,(w,h)=>q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,w,h):worldSurface(moonRadius,q,w,h));
    mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
    const magnification=Math.max(1,radius*3/(moon.orbit.semiMajorAU*scale));
    updates.push(t=>{mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification);mesh.rotation.y=Math.atan2(-mesh.position.z,mesh.position.x);});
@@ -88,5 +109,5 @@ export function createSystemView(id:string){
  function update(t:number,now=0,beltInterval=0){updates.forEach(fn=>fn(t));if(now-lastBeltUpdate>=beltInterval){beltUpdates.forEach(fn=>fn(t));lastBeltUpdate=now;}}
  function refresh(t:number,now:number){lastBeltUpdate=-Infinity;update(t,now);}
  update(0);
- return {group,targets,extent,update,refresh,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
+ return {group,targets,extent,update,refresh,updateDetail,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
 }
