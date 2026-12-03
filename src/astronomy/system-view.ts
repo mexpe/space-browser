@@ -1,3 +1,4 @@
+import {surfaceDetail} from './surface-detail.ts';
 import {regionalFocus} from './regional-surface.ts';
 import {surfaceLod,surfaceSegments} from './surface-lod.ts';
 import type {BufferGeometry as SurfaceGeometry} from 'three';
@@ -71,11 +72,11 @@ export function createSystemView(id:string){
   const planet=body(g,radius,p.kind==='gas-giant'?0xd5b18a:p.kind==='ice-giant'?0x7caee0:0xb69b83,'Planet '+(i+1)+' · '+p.properties.surface);
   if(p.properties.surface==='rocky'||p.properties.surface==='desert'){
    registerSurface(planet,radius,(w,h,focus)=>rockySurface(radius,p.properties.surfaceSeed,p.properties.surface==='desert',w,h,focus));
-   planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
+   planet.material.dispose();planet.material=surfaceDetail(p.properties.surfaceSeed,p.properties.surface==='desert');
   }
   else if(p.kind==='rocky'||p.kind==='super-earth'){
    registerSurface(planet,radius,(w,h,focus)=>worldSurface(radius,p.properties,w,h,focus));
-   planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
+   planet.material.dispose();planet.material=surfaceDetail(p.properties.surfaceSeed,false);
   }
   else {
    const material=giantMaterial(p.properties.surfaceSeed,p.kind==='ice-giant');
@@ -97,7 +98,7 @@ export function createSystemView(id:string){
    const moonRadius=Math.max(.012,radius*.15);
    const mesh=body(g,moonRadius,0xffffff,'Planet '+(i+1)+' · Moon '+(j+1)+' · '+q.surface);
    registerSurface(mesh,moonRadius,(w,h,focus)=>q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,w,h,focus):worldSurface(moonRadius,q,w,h,focus));
-   mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
+   mesh.material.dispose();mesh.material=surfaceDetail(q.surfaceSeed,false);
    const magnification=Math.max(1,radius*3/(moon.orbit.semiMajorAU*scale));
    updates.push(t=>{mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification);mesh.rotation.y=Math.atan2(-mesh.position.z,mesh.position.x);});
   });
@@ -112,5 +113,5 @@ export function createSystemView(id:string){
  function update(t:number,now=0,beltInterval=0){updates.forEach(fn=>fn(t));if(now-lastBeltUpdate>=beltInterval){beltUpdates.forEach(fn=>fn(t));lastBeltUpdate=now;}}
  function refresh(t:number,now:number){lastBeltUpdate=-Infinity;update(t,now);}
  update(0);
- return {group,targets,extent,update,refresh,updateDetail,dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
+ return {group,targets,extent,update,refresh,updateDetail,surfaceInfo(mesh:Mesh){const s=surfaces.find(x=>x.mesh===mesh);return s?{level:s.level,vertices:mesh.geometry.getAttribute('position').count,regional:!!s.focus}:null;},dispose(){group.traverse(o=>{if(o instanceof Mesh||o instanceof LineLoop||o instanceof Points){o.geometry.dispose();o.material.dispose();}});group.removeFromParent();}};
 }
