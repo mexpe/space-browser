@@ -1,6 +1,7 @@
+import {giantMaterial,ringMaterial} from './giant-surface.ts';
 import {worldSurface} from './world-surface.ts';
 import {rockySurface} from './rocky-surface.ts';
-import {Group,Mesh,SphereGeometry,MeshBasicMaterial,LineLoop,LineBasicMaterial,BufferGeometry,Vector3,RingGeometry,DoubleSide,Points,PointsMaterial,Float32BufferAttribute} from 'three';
+import {Group,Mesh,SphereGeometry,MeshBasicMaterial,LineLoop,LineBasicMaterial,BufferGeometry,Vector3,RingGeometry,Points,PointsMaterial,Float32BufferAttribute} from 'three';
 import {stellarMultiplicity} from './stellar-multiplicity.ts';
 import {planetarySystem} from './planetary-systems.ts';
 import {asteroidBelts,generateAsteroid} from './asteroid-belts.ts';
@@ -50,10 +51,19 @@ export function createSystemView(id:string){
    planet.geometry.dispose();planet.geometry=worldSurface(radius,p.properties);
    planet.material.color.set(0xffffff);planet.material.vertexColors=true;planet.material.needsUpdate=true;
   }
+  else {
+   const material=giantMaterial(p.properties.surfaceSeed,p.kind==='ice-giant');
+   planet.material.dispose();
+   const giant=new Mesh(new SphereGeometry(radius,64,40),material);
+   planet.geometry.dispose();planet.removeFromParent();g.add(giant);
+   targets[targets.length-1].mesh=giant;
+   giant.rotation.z=p.properties.axialTiltDegrees*Math.PI/180;
+   updates.push(t=>{const period=p.properties.rotationHours*3600;material.uniforms.phase.value=(t%period)/period*2*Math.PI;});
+  }
   updates.push(t=>g.position.copy(position(p.orbit,t)));
   if(p.satellites.rings){
    const ring=p.satellites.rings,ratio=radius/(p.radiusEarth*6371000);
-   const mesh=new Mesh(new RingGeometry(ring.innerMetres*ratio,ring.outerMetres*ratio,64),new MeshBasicMaterial({color:0xc9b99a,side:DoubleSide,transparent:true,opacity:ring.opticalDepth}));
+   const mesh=new Mesh(new RingGeometry(ring.innerMetres*ratio,ring.outerMetres*ratio,64),ringMaterial(ring.innerMetres*ratio,ring.outerMetres*ratio,ring.opticalDepth,p.properties.surfaceSeed));
    mesh.rotation.x=Math.PI/2;g.add(mesh);
   }
   p.satellites.moons.forEach((moon,j)=>{
