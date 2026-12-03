@@ -1,0 +1,14 @@
+import {SphereGeometry,Float32BufferAttribute,Color,Vector3} from 'three';
+import {rockyTerrain} from './rocky-terrain.ts';
+export function rockySurface(radius:number,seed:number,desert:boolean){
+ const geometry=new SphereGeometry(radius,96,64),p=geometry.getAttribute('position'),terrain=rockyTerrain(seed);
+ const colors=new Float32Array(p.count*3),v=new Vector3(),color=new Color();
+ const low=new Color(desert?0x805034:0x514b47),high=new Color(desert?0xe4bc81:0xbdb5a8);
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).normalize();const sample=terrain(v.x,v.y,v.z);
+  p.setXYZ(i,v.x*radius*(1+sample.height),v.y*radius*(1+sample.height),v.z*radius*(1+sample.height));
+  color.copy(low).lerp(high,sample.mineral).multiplyScalar(Math.max(.45,Math.min(1.3,1+sample.height*15)));
+  color.toArray(colors,i*3);
+ }
+ geometry.computeVertexNormals();geometry.setAttribute('color',new Float32BufferAttribute(colors,3));geometry.computeBoundingSphere();return geometry;
+}
