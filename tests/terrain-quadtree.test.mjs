@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {Vector3} from 'three';
+import {quadtreeTerrain} from '../src/astronomy/terrain-quadtree.ts';
+import {rockySurface} from '../src/astronomy/rocky-surface.ts';
+const focus=new Vector3(1,.13,.21).normalize();
+const a=quadtreeTerrain(1,focus,0),b=quadtreeTerrain(1,focus,4);
+assert.equal(a.userData.tileCount,6);
+assert.ok(b.userData.tileCount>6);
+assert.ok(b.userData.terrainEdges.length>0);
+const g=rockySurface(1,123,true,192,128,focus,4);
+assert.ok(Number.isFinite(g.boundingSphere.radius));
+assert.equal(g.getAttribute('position').count,g.getAttribute('color').count);
+for(const x of g.getAttribute('position').array)assert.ok(Number.isFinite(x));
+a.dispose();b.dispose();g.dispose();
