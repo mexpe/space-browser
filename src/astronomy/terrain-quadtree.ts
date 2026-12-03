@@ -2,10 +2,10 @@ import {BufferGeometry,Float32BufferAttribute,Vector3} from 'three';
 type Tile={axis:Vector3;u:Vector3;v:Vector3;x:number;y:number;size:number;depth:number};
 const axes=[new Vector3(1,0,0),new Vector3(-1,0,0),new Vector3(0,1,0),new Vector3(0,-1,0),new Vector3(0,0,1),new Vector3(0,0,-1)];
 export function quadtreeTerrain(radius:number,focus:Vector3,maxDepth=3){
- const depth=Math.max(0,Math.min(4,Math.floor(maxDepth))),n=16,leaves:Tile[]=[];
+ const depth=Math.max(0,Math.min(7,Math.floor(maxDepth))),n=16,leaves:Tile[]=[];
  function visit(t:Tile){
   const center=t.axis.clone().addScaledVector(t.u,t.x+t.size/2).addScaledVector(t.v,t.y+t.size/2).normalize();
-  if(t.depth<depth&&center.dot(focus)>Math.cos(Math.min(1.4,t.size*.85))){
+  if(t.depth<depth&&center.dot(focus)>Math.cos(Math.min(1.4,t.size*1.05))){
    const size=t.size/2;
    for(let j=0;j<2;j++)for(let i=0;i<2;i++)visit({...t,x:t.x+i*size,y:t.y+j*size,size,depth:t.depth+1});
   }else leaves.push(t);
