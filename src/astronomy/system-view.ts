@@ -1,3 +1,4 @@
+import {moonProperties} from './moon-properties.ts';
 import {giantMaterial,ringMaterial} from './giant-surface.ts';
 import {worldSurface} from './world-surface.ts';
 import {rockySurface} from './rocky-surface.ts';
@@ -67,9 +68,14 @@ export function createSystemView(id:string){
    mesh.rotation.x=Math.PI/2;g.add(mesh);
   }
   p.satellites.moons.forEach((moon,j)=>{
-   const mesh=body(g,Math.max(.012,radius*.15),0xb9c1c9,'Planet '+(i+1)+' · Moon '+(j+1));
+   const q=moonProperties(moon,p.equilibriumK,p.kind==='gas-giant'||p.kind==='ice-giant');
+   const moonRadius=Math.max(.012,radius*.15);
+   const mesh=body(g,moonRadius,0xffffff,'Planet '+(i+1)+' · Moon '+(j+1)+' · '+q.surface);
+   mesh.geometry.dispose();
+   mesh.geometry=q.surface==='rocky'?rockySurface(moonRadius,q.surfaceSeed,false,48,32):worldSurface(moonRadius,q,48,32);
+   mesh.material.vertexColors=true;mesh.material.needsUpdate=true;
    const magnification=Math.max(1,radius*3/(moon.orbit.semiMajorAU*scale));
-   updates.push(t=>mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification));
+   updates.push(t=>{mesh.position.copy(position(moon.orbit,t)).multiplyScalar(magnification);mesh.rotation.y=Math.atan2(-mesh.position.z,mesh.position.x);});
   });
  });
  belts.forEach(b=>{
