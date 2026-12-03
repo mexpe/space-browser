@@ -1,5 +1,5 @@
 import {quadtreeTerrain} from './terrain-quadtree.ts';
-import {terrainTiles,stitchTerrain} from './terrain-tiles.ts';
+import {terrainTiles,stitchTerrain,smoothTerrainNormals} from './terrain-tiles.ts';
 import {regionalSphere} from './regional-surface.ts';
 import {Float32BufferAttribute,Color,Vector3} from 'three';
 import {rockyTerrain} from './rocky-terrain.ts';
@@ -33,5 +33,5 @@ export function worldSurface(radius:number,q:Properties,width=96,height=64,focus
   if(s.biome!=='water'&&s.biome!=='lava')color.multiplyScalar(Math.max(.5,1+s.height*12));
   color.toArray(colors,i*3);
  }
- geometry.setAttribute('color',new Float32BufferAttribute(colors,3));stitchTerrain(geometry);geometry.computeVertexNormals();geometry.computeBoundingSphere();return geometry;
+ geometry.setAttribute('color',new Float32BufferAttribute(colors,3));stitchTerrain(geometry);geometry.computeVertexNormals();geometry.computeBoundingSphere();if(geometry.userData.terrainEdges)smoothTerrainNormals(geometry);return geometry;
 }
