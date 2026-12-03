@@ -1,5 +1,5 @@
 import {quadtreeTerrain} from './terrain-quadtree.ts';
-import {terrainTiles,stitchTerrain} from './terrain-tiles.ts';
+import {terrainTiles,stitchTerrain,smoothTerrainNormals} from './terrain-tiles.ts';
 import {regionalSphere} from './regional-surface.ts';
 import {Float32BufferAttribute,Color,Vector3} from 'three';
 import {rockyTerrain} from './rocky-terrain.ts';
@@ -13,5 +13,5 @@ export function rockySurface(radius:number,seed:number,desert:boolean,width=96,h
   color.copy(low).lerp(high,sample.mineral).multiplyScalar(Math.max(.45,Math.min(1.3,1+sample.height*15)));
   color.toArray(colors,i*3);
  }
- geometry.setAttribute('color',new Float32BufferAttribute(colors,3));stitchTerrain(geometry);geometry.computeVertexNormals();geometry.computeBoundingSphere();return geometry;
+ geometry.setAttribute('color',new Float32BufferAttribute(colors,3));stitchTerrain(geometry);geometry.computeVertexNormals();geometry.computeBoundingSphere();if(geometry.userData.terrainEdges)smoothTerrainNormals(geometry);return geometry;
 }
