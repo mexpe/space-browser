@@ -1,3 +1,4 @@
+import {terrainTiles,stitchTerrain} from './terrain-tiles.ts';
 import {regionalSphere} from './regional-surface.ts';
 import {Float32BufferAttribute,Color,Vector3} from 'three';
 import {rockyTerrain} from './rocky-terrain.ts';
@@ -19,7 +20,7 @@ export function worldSampler(q:Properties){
  };
 }
 export function worldSurface(radius:number,q:Properties,width=96,height=64,focus?:Vector3){
- const geometry=regionalSphere(radius,width,height,focus),p=geometry.getAttribute('position'),sample=worldSampler(q);
+ const geometry=focus&&width>=192?terrainTiles(radius,focus,32,width):regionalSphere(radius,width,height,focus),p=geometry.getAttribute('position'),sample=worldSampler(q);
  const colors=new Float32Array(p.count*3),v=new Vector3(),color=new Color();
  const palette={ice:[0x91b8ce,0xf1faff],water:[0x082b59,0x2698b5],lava:[0xd72b08,0xffc04b],land:[0x355d36,0xa39a69],'frost-rock':[0x596c7b,0xb7d2df],basalt:[0x211d22,0x766052]} as const;
  const low=new Color(),high=new Color();
@@ -31,5 +32,5 @@ export function worldSurface(radius:number,q:Properties,width=96,height=64,focus
   if(s.biome!=='water'&&s.biome!=='lava')color.multiplyScalar(Math.max(.5,1+s.height*12));
   color.toArray(colors,i*3);
  }
- geometry.computeVertexNormals();geometry.setAttribute('color',new Float32BufferAttribute(colors,3));geometry.computeBoundingSphere();return geometry;
+ geometry.setAttribute('color',new Float32BufferAttribute(colors,3));stitchTerrain(geometry);geometry.computeVertexNormals();geometry.computeBoundingSphere();return geometry;
 }
