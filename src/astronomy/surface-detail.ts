@@ -4,8 +4,8 @@ export function surfaceDetail(seed:number,desert:boolean){
  material.onBeforeCompile=shader=>{
   shader.uniforms.terrainSeed={value:(seed>>>0)/4294967296*100};
   shader.uniforms.desertDetail={value:desert?1:0};
-  shader.vertexShader='varying vec3 terrainDirection;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n terrainDirection=normalize(position);');
-  shader.fragmentShader=`varying vec3 terrainDirection;
+  shader.vertexShader='varying vec3 terrainDirection; varying vec3 terrainNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n terrainDirection=normalize(position); terrainNormal=normal;');
+  shader.fragmentShader=`varying vec3 terrainDirection; varying vec3 terrainNormal;
  uniform float terrainSeed,desertDetail;
  float terrainHash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7))+terrainSeed)*43758.5453);}
  float terrainNoise(vec3 p){
@@ -19,13 +19,16 @@ export function surfaceDetail(seed:number,desert:boolean){
  for(int i=0;i<5;i++){
  float freq=18.*pow(2.5,float(i));
  float fade=1.-smoothstep(.2,.8,footprint*freq);
- detail+=(terrainNoise(d*freq)-.5)*fade*(.65/pow(1.45,float(i)));
+ detail+=(terrainNoise(d*freq)-.5)*fade*(.35/pow(1.45,float(i)));
  }
  float dunePhase=dot(d,vec3(91.,173.,57.))+terrainNoise(d*14.)*8.;
  float dunes=sin(dunePhase)*(.12*desertDetail)*(1.-smoothstep(.2,.8,footprint*200.));
- diffuseColor.rgb*=clamp(1.+detail+dunes,.48,1.55);
+ vec3 n=normalize(terrainNormal);
+ vec3 light=normalize(vec3(.6,.8,.4));
+ float relief=clamp(dot(n-d,light)*2.8,-.35,.35);
+ diffuseColor.rgb*=clamp(1.+detail+dunes+relief,.45,1.6);
  `);
  };
- material.customProgramCacheKey=()=> 'surface-detail-v1';
+ material.customProgramCacheKey=()=> 'surface-detail-v2';
  return material;
 }
