@@ -21,6 +21,13 @@ export function rockyTerrain(seed:number,desert=false){
    const d=Math.sqrt(Math.max(0,2-2*dot))/c.r;
    height+=c.depth*(-Math.max(0,1-d*d)+.55*Math.exp(-((d-1)**2)/.018));
   }
+  // Seeded continuous fine relief, independent of mesh LOD.
+  for(let i=0;i<5;i++){
+   const f=180*2**i,a=.00065*.48**i;
+   const p=Math.sin(f*(x+.37*y-.21*z)+phase+i*2.1);
+   const q=Math.sin(f*(z-.42*x+.19*y)-phase);
+   height+=a*(desert?Math.sin(f*(.23*x+y+.47*z)+2*p+phase):p*q);
+  }
   return {height:Math.max(-.035,Math.min(.035,height)),mineral:Math.max(0,Math.min(1,.5+.5*noise))};
  };
 }
