@@ -17,8 +17,8 @@ export function worldSampler(q:Properties){
   return {biome,height:water?sea:t.height,mineral:t.mineral,depth:Math.max(0,sea-t.height)};
  };
 }
-export function worldSurface(radius:number,q:Properties){
- const geometry=new SphereGeometry(radius,96,64),p=geometry.getAttribute('position'),sample=worldSampler(q);
+export function worldSurface(radius:number,q:Properties,width=96,height=64){
+ const geometry=new SphereGeometry(radius,width,height),p=geometry.getAttribute('position'),sample=worldSampler(q);
  const colors=new Float32Array(p.count*3),v=new Vector3(),color=new Color();
  const palette={ice:[0x91b8ce,0xf1faff],water:[0x082b59,0x2698b5],lava:[0xd72b08,0xffc04b],land:[0x355d36,0xa39a69],'frost-rock':[0x596c7b,0xb7d2df],basalt:[0x211d22,0x766052]} as const;
  const low=new Color(),high=new Color();
