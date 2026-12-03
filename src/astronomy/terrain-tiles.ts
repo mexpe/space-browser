@@ -29,3 +29,24 @@ export function stitchTerrain(g:BufferGeometry){
   if(c)c.setXYZ(e.index,mix(c.getX(e.a),c.getX(e.b)),mix(c.getY(e.a),c.getY(e.b)),mix(c.getZ(e.a),c.getZ(e.b)));
  }
 }
+
+ // Match normals at duplicate vertices and interpolate across resolution boundaries.
+export function smoothTerrainNormals(g:BufferGeometry){
+ const p=g.getAttribute('position'),normal=g.getAttribute('normal');
+ const groups=new Map<string,number[]>(),v=new Vector3(),sum=new Vector3();
+ const scale=Math.max(1e-12,g.boundingSphere?.radius??1);
+ for(let i=0;i<p.count;i++){
+  const key=[p.getX(i),p.getY(i),p.getZ(i)].map(x=>Math.round(x/scale*1e7)).join(',');
+  const ids=groups.get(key);if(ids)ids.push(i);else groups.set(key,[i]);
+ }
+ for(const ids of groups.values()){
+  if(ids.length<2)continue;
+  sum.set(0,0,0);for(const i of ids)sum.add(v.fromBufferAttribute(normal,i));sum.normalize();
+  for(const i of ids)normal.setXYZ(i,sum.x,sum.y,sum.z);
+ }
+ for(const e of (g.userData.terrainEdges??[]) as {index:number;a:number;b:number;t:number}[]){
+  v.fromBufferAttribute(normal,e.a).lerp(sum.fromBufferAttribute(normal,e.b),e.t).normalize();
+  normal.setXYZ(e.index,v.x,v.y,v.z);
+ }
+ normal.needsUpdate=true;
+}
