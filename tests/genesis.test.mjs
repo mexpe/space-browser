@@ -35,3 +35,5 @@ for(let i=0;i<300;i++)fleet.step();assert.ok(fleet.fleet.some(d=>d.role==='scout
 
 assert.ok(fleet.fleetInvestment>0);assert.ok(fleet.fleetExpenses>0);assert.ok(fleet.fleet.length<=12);assert.ok(fleet.state.sites.length<=12);
 assert.equal(new Set(fleet.fleet.filter(d=>d.phase==='travel').map(d=>d.site)).size,fleet.fleet.filter(d=>d.phase==='travel').length);
+
+const station=new Genesis();Object.assign(station.state,{hull:5,credits:30000,industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:1}});station.fleetDelivered=1000;station.fleet=[...['miner','miner','scout'].map((role,i)=>({id:i+1,role,due:100,site:null,missions:0,cargo:0,level:1,expenses:0,revenue:0,phase:'idle'}))];station.step();assert.equal(station.state.hull,6);assert.equal(station.stationInvestment,15000);assert.ok(hold(station.state)>=85);assert.equal(plan(station.state,s=>s.location==='belt',50),null);for(let i=0;i<500;i++){station.step();assert.equal(station.state.location,'station');assert.ok(station.state.credits>=0);assert.ok(station.state.cargo<=hold(station.state));}assert.equal(station.state.hull,6);
