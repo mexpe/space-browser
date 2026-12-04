@@ -1,2 +1,2 @@
 import {defineConfig} from 'vite';
-export default defineConfig({base:'./',build:{target:'es2022',rollupOptions:{input:{main:'index.html',experimental:'experimental.html'}}}});
+export default defineConfig({base:'./',build:{target:'es2022',rollupOptions:{input:{main:'index.html',experimental:'experimental.html',genesis:'genesis.html'}}}});
