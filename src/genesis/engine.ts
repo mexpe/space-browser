@@ -9,8 +9,8 @@ const distance=(s:State,site:Site)=>Math.max(1,site.distance-Math.floor(s.module
 export const moduleCost=(s:State,k:keyof State['modules'])=>20+15*s.modules[k]+5*s.hull;
 const keys=['tank','cargo','miner','engine'] as const;
 function actions(s:State):Action[]{return [
-...s.sites.map(site=>({name:'Travel '+site.id,cost:site.distance,apply:(x:State):State|null=>x.location==='station'&&!x.danger&&x.fuel>=2*distance(x,site)+1&&site.risk<0.8?{...x,location:'belt',site:site.id,fuel:x.fuel-distance(x,site),ore:site.ore??0}:null})),
-{name:'Return to station',cost:2,apply:x=>x.location==='belt'&&x.fuel>=distance(x,current(x))?{...x,location:'station',fuel:x.fuel-distance(x,current(x))}:null},
+...s.sites.map(site=>({name:'Travel '+site.id,cost:distance(s,site),apply:(x:State):State|null=>x.location==='station'&&!x.danger&&x.fuel>=2*distance(x,site)+1&&site.risk<0.8?{...x,location:'belt',site:site.id,fuel:x.fuel-distance(x,site),ore:site.ore??0}:null})),
+{name:'Return to station',cost:s.location==='belt'?distance(s,current(s)):2,apply:x=>x.location==='belt'&&x.fuel>=distance(x,current(x))?{...x,location:'station',fuel:x.fuel-distance(x,current(x))}:null},
 {name:'Survey',cost:2,apply:x=>x.location==='belt'&&!x.danger&&current(x).ore===null&&x.fuel>distance(x,current(x))?{...x,fuel:x.fuel-1,sites:replace(x,x.site,{ore:0})}:null},
 {name:'Mine',cost:3,apply:x=>x.location==='belt'&&!x.danger&&x.ore>0&&x.cargo<hold(x)&&x.fuel>distance(x,current(x))?{...x,ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),cargo:x.cargo+Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),fuel:x.fuel-1,sites:replace(x,x.site,{ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner)})}:null},
 {name:'Sell',cost:1,apply:x=>x.location==='station'&&x.cargo>0?{...x,credits:x.credits+x.cargo*4,cargo:0}:null},
@@ -30,11 +30,11 @@ setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;
 step(){this.tick++;const s=this.state;const key=JSON.stringify(s);if(this.idleKey===key)return;
 const known=s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.sites.some(x=>x.ore===null&&x.risk<0.8);
 const goals=[
-{name:'Safety',score:s.danger&&s.location==='belt'?100:0,test:(x:State)=>x.location==='station'},
-{name:'Refuel',score:(capacity(s)-s.fuel)*4,test:(x:State)=>x.fuel===capacity(x)},
+{name:'Safety',score:s.danger&&s.location==='belt'?1000:0,test:(x:State)=>x.location==='station'},
+{name:'Refuel',score:Math.min(90,(capacity(s)-s.fuel)*4),test:(x:State)=>x.fuel===capacity(x)},
 ...keys.map(k=>({name:'Upgrade '+k,score:s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8:0,test:(x:State)=>x.modules[k]>s.modules[k]})),
 {name:'Expand hull',score:s.hull<5&&keys.reduce((a,k)=>a+s.modules[k],0)>=4*(s.hull+1)&&s.credits>=80*(s.hull+1)+4?85:0,test:(x:State)=>x.hull>s.hull},
-{name:'Earn credits',score:((!s.danger&&known)||s.cargo>0)?45+s.cargo*5:0,test:(x:State)=>x.credits>=s.credits+4},
+{name:'Earn credits',score:((!s.danger&&known)||s.cargo>0)?45+s.cargo*5:0,test:(x:State)=>x.credits>=s.credits+4||(s.cargo>0&&x.cargo===0&&x.credits>s.credits)},
 {name:'Explore',score:!s.danger&&unknown?(known?15:65):0,test:(x:State)=>x.sites.some((v,i)=>v.ore!==null&&s.sites[i].ore===null)}
 ];goals.sort((a,b)=>b.score-a.score);this.scores=goals.map(({name,score})=>({name,score}));
 if(!this.pending.length){this.goal='Idle';for(const g of goals){if(g.score<=0)continue;this.planningCalls++;const p=plan(s,g.test);if(p?.length){this.goal=g.name;this.pending=p;break;}}}
