@@ -21,3 +21,7 @@ for(let i=0;i<3;i++)industry.step();
 assert.equal(industry.state.industry.refinery,1);
 industry.state.cargo=4;industry.pending=[];industry.step();assert.ok(industry.state.materials>0||industry.state.industry.factory===1);
 const frontier=new Genesis();frontier.state.sites=frontier.state.sites.map(s=>({...s,ore:0}));frontier.state.ore=0;frontier.step();assert.equal(frontier.state.frontier,13);assert.ok(frontier.state.sites.length<=12);
+
+const strategic=new Genesis();Object.assign(strategic.state,{hull:3,credits:161,modules:{tank:4,cargo:4,miner:4,engine:4},industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:0},fuel:52});
+for(let i=0;i<1000&&!strategic.state.industry.shipyard;i++)strategic.step();
+assert.equal(strategic.state.industry.shipyard,1);
