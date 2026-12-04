@@ -1,10 +1,10 @@
 export type Site={id:number;distance:number;ore:number|null;risk:number};
-export type State={fuel:number;cargo:number;credits:number;ore:number;location:'station'|'belt';danger:boolean;level:number;site:number;sites:Site[];modules:{tank:number;cargo:number;miner:number;engine:number};hull:number;industry:{refinery:number;factory:number;warehouse:number;reactor:number;trade:number;shipyard:number};materials:number;parts:number;frontier:number};
+export type State={fuel:number;cargo:number;credits:number;ore:number;location:'station'|'belt';danger:boolean;level:number;site:number;sites:Site[];modules:{tank:number;cargo:number;miner:number;engine:number};hull:number;industry:{refinery:number;factory:number;warehouse:number;reactor:number;trade:number;shipyard:number};materials:number;parts:number;frontier:number;stationLevel?:number;stationModules?:{storage:number;industry:number;trade:number;shipyard:number}};
 type Action={name:string;cost:number;apply:(s:State)=>State|null};
 const replace=(s:State,id:number,patch:Partial<Site>)=>s.sites.map(x=>x.id===id?{...x,...patch}:x);
 const current=(s:State)=>s.sites.find(x=>x.id===s.site)!;
 export const capacity=(s:State)=>20+s.modules.tank*8;
-export const hold=(s:State)=>5+s.modules.cargo*3;
+export const hold=(s:State)=>5+s.modules.cargo*3+(s.stationModules?.storage??0)*40+(s.hull===6?80:0);
 const distance=(s:State,site:Site)=>Math.max(1,site.distance-Math.floor(s.modules.engine/2));
 export const moduleCost=(s:State,k:keyof State['modules'])=>20+15*s.modules[k]+5*s.hull;
 const industrial=['warehouse','reactor','refinery','factory','trade','shipyard'] as const;
@@ -21,7 +21,7 @@ return {active,parts,materials,ore,credits:active?Math.min(s.credits,204):0};
 };
 const keys=['tank','cargo','miner','engine'] as const;
 function actions(s:State):Action[]{return [
-...s.sites.map(site=>({name:'Travel '+site.id,cost:distance(s,site),apply:(x:State):State|null=>x.location==='station'&&!x.danger&&x.fuel>=2*distance(x,site)+1&&site.risk<0.8?{...x,location:'belt',site:site.id,fuel:x.fuel-distance(x,site),ore:site.ore??0}:null})),
+...s.sites.map(site=>({name:'Travel '+site.id,cost:distance(s,site),apply:(x:State):State|null=>x.hull<6&&x.location==='station'&&!x.danger&&x.fuel>=2*distance(x,site)+1&&site.risk<0.8?{...x,location:'belt',site:site.id,fuel:x.fuel-distance(x,site),ore:site.ore??0}:null})),
 {name:'Return to station',cost:s.location==='belt'?distance(s,current(s)):2,apply:x=>x.location==='belt'&&x.fuel>=distance(x,current(x))?{...x,location:'station',fuel:x.fuel-distance(x,current(x))}:null},
 {name:'Survey',cost:2,apply:x=>x.location==='belt'&&!x.danger&&current(x).ore===null&&x.fuel>distance(x,current(x))?{...x,fuel:x.fuel-1,sites:replace(x,x.site,{ore:0})}:null},
 {name:'Mine',cost:3,apply:x=>x.location==='belt'&&!x.danger&&x.ore>0&&x.cargo<hold(x)&&x.fuel>distance(x,current(x))?{...x,ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),cargo:x.cargo+Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),fuel:x.fuel-1,sites:replace(x,x.site,{ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner)})}:null},
@@ -35,7 +35,7 @@ function actions(s:State):Action[]{return [
 {name:'Buy materials',cost:1,apply:x=>x.location==='station'&&x.materials<40&&x.credits>=22?{...x,materials:x.materials+1,credits:x.credits-18}:null},
 {name:'Buy parts',cost:1,apply:x=>x.location==='station'&&x.parts<20&&x.credits>=49?{...x,parts:x.parts+1,credits:x.credits-45}:null},
 {name:'Refuel',cost:1,apply:x=>x.location==='station'&&x.fuel<capacity(x)&&x.credits>=2?{...x,fuel:capacity(x),credits:x.credits-2}:null},
-...keys.map(k=>({name:'Upgrade '+k,cost:2,apply:(x:State):State|null=>x.location==='station'&&x.modules[k]<x.hull+2&&x.credits>=moduleCost(x,k)+4?{...x,credits:x.credits-moduleCost(x,k),modules:{...x.modules,[k]:x.modules[k]+1},level:x.level+1}:null})),
+...keys.map(k=>({name:'Upgrade '+k,cost:2,apply:(x:State):State|null=>x.location==='station'&&x.hull<6&&x.modules[k]<x.hull+2&&x.credits>=moduleCost(x,k)+4?{...x,credits:x.credits-moduleCost(x,k),modules:{...x.modules,[k]:x.modules[k]+1},level:x.level+1}:null})),
 {name:'Expand hull',cost:3,apply:x=>x.location==='station'&&x.hull<5&&keys.reduce((a,k)=>a+x.modules[k],0)>=4*(x.hull+1)&&x.credits>=80*(x.hull+1)+4?{...x,hull:x.hull+1,credits:x.credits-80*(x.hull+1)}:null}
 ];}
 export function plan(start:State,goal:(s:State)=>boolean,limit=400,allowed?:(name:string)=>boolean,diagnostics?:{exhausted:boolean;expanded?:number}):string[]|null{
@@ -44,7 +44,29 @@ for(let i=0;i<limit&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);const n=
 }
 export type Drone={id:number;role:'miner'|'scout'|'merchant';due:number;site:number|null;missions:number;cargo:number;level:number;expenses:number;revenue:number;phase:'idle'|'travel'|'return'};
 export class Genesis{
+stationInvestment=0;stationSince=0;stationDecision='';stationProduction=0;stationSales=0;private stationReview=0;
 fleet:Drone[]=[];fleetDelivered=0;fleetMissions=0;fleetExpenses=0;fleetRevenue=0;fleetInvestment=0;fleetDecision='';private fleetReview=0;
+private stationStep(){
+let s=this.state;if(s.danger||s.location!=='station')return;
+if(s.hull===5&&s.industry.shipyard&&s.credits>=25000&&this.fleet.filter(d=>d.role==='miner').length>=2&&this.fleet.some(d=>d.role==='scout')&&this.fleetDelivered>=1000){
+const cost=15000;s={...s,hull:6,credits:s.credits-cost,stationLevel:1,stationModules:{storage:0,industry:0,trade:0,shipyard:0}};this.stationInvestment+=cost;this.stationSince=this.tick;this.stationDecision='Convert to station';this.note(this.stationDecision);
+}
+if(s.hull!==6)return;
+if(this.tick>=this.stationReview){
+this.stationReview=this.tick+200;const m=s.stationModules!;
+const candidates=[{key:'storage' as const,score:s.cargo>hold(s)*0.65?90:0},{key:'industry' as const,score:s.cargo>=20?80:0},{key:'trade' as const,score:s.materials>=10||s.parts>=5?75:0},{key:'shipyard' as const,score:this.fleet.length>=18?70:0}].filter(v=>m[v.key]<5).sort((a,b)=>b.score-a.score);
+const best=candidates[0];this.stationDecision='Hold infrastructure';
+if(best&&best.score>0){const cost=2500*(m[best.key]+1);if(s.credits>=cost+10000){s={...s,credits:s.credits-cost,stationLevel:(s.stationLevel??1)+1,stationModules:{...m,[best.key]:m[best.key]+1}};this.stationInvestment+=cost;this.stationDecision='Expand '+best.key;this.note(this.stationDecision);}}
+}
+const m=s.stationModules!;
+if(this.tick%4===0&&s.credits>=10){
+const n=Math.min(1+m.industry,Math.floor(s.cargo/2),40-s.materials);
+if(n>0){s={...s,cargo:s.cargo-2*n,materials:s.materials+n,credits:s.credits-n};this.stationProduction+=n;}
+}
+if(this.tick%8===0&&s.materials>=2&&s.credits>=10){const n=Math.min(1+m.industry,Math.floor(s.materials/2),20-s.parts);if(n>0){s={...s,materials:s.materials-2*n,parts:s.parts+n,credits:s.credits-n};this.stationProduction+=n;}}
+if(this.tick%12===0&&s.parts>0){const n=Math.min(s.parts,2+m.trade);const revenue=n*36;s={...s,parts:s.parts-n,credits:s.credits+revenue};this.stationSales+=revenue;}
+if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
+}
 private fleetStep(){
 let s=this.state;if(!s.industry.shipyard||s.danger)return;
 const pay=(d:Drone,n:number)=>{if(s.credits<n+4)return false;s={...s,credits:s.credits-n};d.expenses+=n;this.fleetExpenses+=n;return true;};
@@ -56,14 +78,14 @@ const unknown=s.sites.filter(v=>v.ore===null&&v.risk<0.8).length;
 const ore=deposits.reduce((n,v)=>n+(v.ore??0),0);
 const miners=count('miner'),scouts=count('scout'),merchants=count('merchant');
 const candidates:{role:Drone['role'];score:number;cost:number}[]=[
-{role:'scout',score:s.frontier<4096&&scouts<3?(scouts===0?80:ore<20&&unknown===0?45:0):0,cost:300},
-{role:'miner',score:miners<6&&ore>=15&&s.cargo<hold(s)*0.6&&miners<Math.max(1,deposits.length)?70:0,cost:300},
-{role:'merchant',score:s.industry.trade&&merchants<4&&(merchants===0&&miners>0||s.cargo>hold(s)*0.7&&merchants<miners)?60:0,cost:400}];
+{role:'scout',score:s.frontier<4096&&scouts<(s.hull===6?5:3)?(scouts===0?80:ore<20&&unknown===0?45:0):0,cost:300},
+{role:'miner',score:miners<(s.hull===6?12:6)&&ore>=15&&s.cargo<hold(s)*0.6&&miners<Math.max(1,deposits.length)?70:0,cost:300},
+{role:'merchant',score:s.industry.trade&&merchants<(s.hull===6?8:4)&&(merchants===0&&miners>0||s.cargo>hold(s)*0.7&&merchants<miners)?60:0,cost:400}];
 const best=candidates.sort((a,b)=>b.score-a.score)[0];
 const upgrade=this.fleet.find(d=>d.level<3&&d.missions>=20*d.level&&d.phase==='idle'&&d.role==='miner'&&s.cargo<hold(s)*0.5&&ore>30);
 this.fleetDecision='Hold capacity';
 if(upgrade&&s.credits>=1000+150*upgrade.level){const cost=150*upgrade.level;s={...s,credits:s.credits-cost};this.fleetInvestment+=cost;upgrade.level++;this.fleetDecision='Upgrade miner '+upgrade.id;}
-else if(best.score>0&&this.fleet.length<12&&s.credits>=best.cost+500){this.fleet.push({id:this.fleet.length+1,role:best.role,due:this.tick+8,site:null,missions:0,cargo:0,level:1,expenses:0,revenue:0,phase:'idle'});s={...s,credits:s.credits-best.cost};this.fleetInvestment+=best.cost;this.fleetDecision='Build '+best.role;this.note(this.fleetDecision);}
+else if(best.score>0&&this.fleet.length<(s.hull===6?18+Math.min(6,(s.stationModules?.shipyard??0)*2):12)&&s.credits>=best.cost+500){this.fleet.push({id:this.fleet.length+1,role:best.role,due:this.tick+8,site:null,missions:0,cargo:0,level:1,expenses:0,revenue:0,phase:'idle'});s={...s,credits:s.credits-best.cost};this.fleetInvestment+=best.cost;this.fleetDecision='Build '+best.role;this.note(this.fleetDecision);}
 }
 for(const d of this.fleet){
 if(d.due>this.tick)continue;
@@ -90,9 +112,9 @@ state:State={fuel:20,cargo:0,credits:4,ore:100,location:'station',danger:false,l
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
 private note(message:string){this.log.unshift(this.tick+': '+message);this.log.length=Math.min(100,this.log.length);}
 setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;this.state={...s,danger:value,sites:value&&s.location==='belt'?replace(s,s.site,{risk:Math.min(1,current(s).risk+0.4)}):s.sites};this.pending=[];this.idleKey='';this.note(value?'Threat detected; memory updated if in belt':'Threat cleared');}
-step(){this.tick++;this.fleetStep();let s=this.state;if(!s.danger&&s.location==='station'&&!s.sites.some(v=>v.risk<0.8&&(v.ore===null||v.ore>0))&&s.frontier<120){const id=s.frontier;s={...s,frontier:id+1,sites:[...s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0).slice(-11),{id,distance:2+id%8,ore:null,risk:0}]};this.state=s;this.pending=[];this.note('New survey signal '+id);}const key=JSON.stringify(s);if(this.idleKey===key&&(!this.searchExhausted||this.tick<this.retryAt))return;
-const known=s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.sites.some(x=>x.ore===null&&x.risk<0.8);
-const target=nextIndustry(s);this.strategy=target?'Install '+target:s.hull<3?'Expand industrial capacity':'Grow economy';const saving=target!==undefined;const reserveParts=target==='shipyard';const goals=[
+step(){this.tick++;this.stationStep();this.fleetStep();let s=this.state;if(!s.danger&&s.location==='station'&&!s.sites.some(v=>v.risk<0.8&&(v.ore===null||v.ore>0))&&s.frontier<120){const id=s.frontier;s={...s,frontier:id+1,sites:[...s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0).slice(-11),{id,distance:2+id%8,ore:null,risk:0}]};this.state=s;this.pending=[];this.note('New survey signal '+id);}const key=JSON.stringify(s);if(this.idleKey===key&&(!this.searchExhausted||this.tick<this.retryAt))return;
+const known=s.hull<6&&s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.hull<6&&s.sites.some(x=>x.ore===null&&x.risk<0.8);
+const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'Install '+target:s.hull<3?'Expand industrial capacity':'Grow economy';const saving=target!==undefined;const reserveParts=target==='shipyard';const goals=[
 {name:'Buy project parts',score:reserveParts&&s.parts<5&&s.credits>=249&&(!known&&!unknown||s.credits>=429)?96:0,test:(x:State)=>x.parts>s.parts},
 {name:'Buy project materials',score:reserveParts&&s.parts<5&&s.materials<2&&s.credits>=225&&!known&&!unknown?93:0,test:(x:State)=>x.materials>s.materials},
 {name:'Buy project ore',score:reserveParts&&s.parts<5&&s.cargo<2&&s.credits>=212&&!known&&!unknown?92:0,test:(x:State)=>x.cargo>s.cargo},
@@ -103,8 +125,8 @@ const target=nextIndustry(s);this.strategy=target?'Install '+target:s.hull<3?'Ex
 {name:'Manufacture components',score:s.industry.factory&&s.materials>=2&&s.parts<20&&(!reserveParts||s.parts<5)&&s.credits>=5?86:0,test:(x:State)=>x.parts>s.parts},
 {name:'Trade products',score:((s.materials>0&&(!reserveParts||s.parts>=5||s.credits<5))||(!reserveParts&&s.parts>0))?75:0,test:(x:State)=>x.credits>s.credits&&(x.materials<s.materials||x.parts<s.parts)},
 {name:'Safety',score:s.danger&&s.location==='belt'?1000:0,test:(x:State)=>x.location==='station'},
-{name:'Refuel',score:Math.min(90,(capacity(s)-s.fuel)*4),test:(x:State)=>x.fuel===capacity(x)},
-...keys.map(k=>({name:'Upgrade '+k,score:(!saving||s.credits>=prices[target!]+moduleCost(s,k)+4)&&s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8:0,test:(x:State)=>x.modules[k]>s.modules[k]})),
+{name:'Refuel',score:s.hull===6?0:Math.min(90,(capacity(s)-s.fuel)*4),test:(x:State)=>x.fuel===capacity(x)},
+...keys.map(k=>({name:'Upgrade '+k,score:s.hull<6&&(!saving||s.credits>=prices[target!]+moduleCost(s,k)+4)&&s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8:0,test:(x:State)=>x.modules[k]>s.modules[k]})),
 {name:'Expand hull',score:(!saving||s.credits>=prices[target!]+80*(s.hull+1)+4 )&&s.hull<5&&keys.reduce((a,k)=>a+s.modules[k],0)>=4*(s.hull+1)&&s.credits>=80*(s.hull+1)+4?85:0,test:(x:State)=>x.hull>s.hull},
 {name:'Earn credits',score:((!s.danger&&known)||s.cargo>0||s.materials>0||s.parts>0)?(reserveParts&&s.parts<5?40:45+s.cargo*5):0,test:(x:State)=>x.credits>=s.credits+4||(s.cargo>0&&x.cargo===0&&x.credits>s.credits)},
 {name:'Explore',score:!s.danger&&unknown?(known?15:65):0,test:(x:State)=>x.sites.some((v,i)=>v.ore!==null&&s.sites[i].ore===null)}
