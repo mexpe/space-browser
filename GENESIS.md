@@ -1,2 +1,5 @@
 # Genesis 0.2
 Independent browser lab. Twelve finite sites with known distances, initially unknown ore except site zero. Survey reveals deterministic deposits at execution, not during planning; the planner models survey as knowledge acquisition and replans after observation. Threat toggle is global, with local remembered risk; sites at risk >= 0.8 are avoided. Fuel reserve protects return trips. Idle caches unchanged state to avoid repeated searches. Bounded GOAP (400 pops per goal), 100 log entries. No backend, worker, autonomous pirates, reproduction or astronomical integration yet. Finite environment can still be exhausted. No measured scalability claims.
+
+## 0.3 modular evolution
+Tank, cargo, miner and engine upgrades affect fuel capacity, hold, extraction and travel fuel cost. Hull expansion unlocks module tiers up to S5. Credits pay for upgrades, with a reserve of four credits. Finite ore, fixed-price bootstrap market and global manual threat remain; station sales are permitted during threat. Station transformation, material production, reproduction and adaptive scheduling remain future work. Utility weights and costs are provisional.
