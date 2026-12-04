@@ -3,3 +3,6 @@ Independent browser lab. Twelve finite sites with known distances, initially unk
 
 ## 0.3 modular evolution
 Tank, cargo, miner and engine upgrades affect fuel capacity, hold, extraction and travel fuel cost. Hull expansion unlocks module tiers up to S5. Credits pay for upgrades, with a reserve of four credits. Finite ore, fixed-price bootstrap market and global manual threat remain; station sales are permitted during threat. Station transformation, material production, reproduction and adaptive scheduling remain future work. Utility weights and costs are provisional.
+
+## 0.4 industry
+Industrial modules unlock from S1, shipyard from S3 with five manufactured parts. Refining consumes two ore and one credit; manufacturing consumes two materials and one credit. Fixed price external market remains. Investment reserves are heuristic. Frontier generates one new finite deposit candidate when accessible sites run out at station, up to 120 total IDs; exhausted sites are pruned from active memory. Warehouse/reactor are prerequisites, not physical storage/energy simulation. Shipyard cannot reproduce yet. No worker or server.
