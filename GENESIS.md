@@ -6,3 +6,6 @@ Tank, cargo, miner and engine upgrades affect fuel capacity, hold, extraction an
 
 ## 0.4 industry
 Industrial modules unlock from S1, shipyard from S3 with five manufactured parts. Refining consumes two ore and one credit; manufacturing consumes two materials and one credit. Fixed price external market remains. Investment reserves are heuristic. Frontier generates one new finite deposit candidate when accessible sites run out at station, up to 120 total IDs; exhausted sites are pruned from active memory. Warehouse/reactor are prerequisites, not physical storage/energy simulation. Shipyard cannot reproduce yet. No worker or server.
+
+## 0.4.1 tactical planning
+Utility goals use restricted GOAP action sets and incremental ore acquisition. Shipyard components are reserved from sales until installation. Budget exhaustion is distinguished from empty search and retried after 100 ticks. Strategic target is displayed; this is a heuristic hierarchy, not a general HTN engine. Drones remain future work.
