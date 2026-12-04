@@ -9,3 +9,6 @@ Industrial modules unlock from S1, shipyard from S3 with five manufactured parts
 
 ## 0.4.1 tactical planning
 Utility goals use restricted GOAP action sets and incremental ore acquisition. Shipyard components are reserved from sales until installation. Budget exhaustion is distinguished from empty search and retried after 100 ticks. Strategic target is displayed; this is a heuristic hierarchy, not a general HTN engine. Drones remain future work.
+
+## 0.4.2 project resources
+Derived reservations protect ore, materials and parts at sale execution, including simulated GOAP actions. Fixed-price external purchases cost 6/18/45 credits respectively; procurement goals currently serve the shipyard only. Cash reserve is a planning target, not a hard lock on operating expenses. Project production gets priority over routine revenue; selected state changes invalidate pending plans. Planner reports cumulative expanded nodes and elapsed planning milliseconds. External market supply is unlimited in this prototype.
