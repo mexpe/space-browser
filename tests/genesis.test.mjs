@@ -25,3 +25,7 @@ const frontier=new Genesis();frontier.state.sites=frontier.state.sites.map(s=>({
 const strategic=new Genesis();Object.assign(strategic.state,{hull:3,credits:161,modules:{tank:4,cargo:4,miner:4,engine:4},industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:0},fuel:52});
 for(let i=0;i<1000&&!strategic.state.industry.shipyard;i++)strategic.step();
 assert.equal(strategic.state.industry.shipyard,1);
+
+const wealthy=new Genesis();Object.assign(wealthy.state,{hull:5,credits:46827,modules:{tank:7,cargo:7,miner:7,engine:7},industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:0},fuel:76,ore:0,frontier:120});wealthy.state.sites=wealthy.state.sites.map(s=>({...s,ore:0}));
+for(let i=0;i<30&&!wealthy.state.industry.shipyard;i++)wealthy.step();
+assert.equal(wealthy.state.industry.shipyard,1);assert.equal(wealthy.state.credits,46827-225-200);assert.equal(wealthy.state.parts,0);
