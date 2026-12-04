@@ -12,3 +12,6 @@ Utility goals use restricted GOAP action sets and incremental ore acquisition. S
 
 ## 0.4.2 project resources
 Derived reservations protect ore, materials and parts at sale execution, including simulated GOAP actions. Fixed-price external purchases cost 6/18/45 credits respectively; procurement goals currently serve the shipyard only. Cash reserve is a planning target, not a hard lock on operating expenses. Project production gets priority over routine revenue; selected state changes invalidate pending plans. Planner reports cumulative expanded nodes and elapsed planning milliseconds. External market supply is unlimited in this prototype.
+
+## 0.5 fleet prototype
+Scheduled subordinate scout, miner and merchant roles share the parent inventory and deposits. One unit per role, costs 300/300/400 credits, heuristic construction thresholds. Scout extends frontier to 4096; miner extracts five units and delivers on a later event when parent is docked; merchant sells five ore at base price. No independent GOAP, fuel accounting, travel geometry or market purchases for drones yet. Global danger pauses fleet. Planner telemetry accumulation corrected.
