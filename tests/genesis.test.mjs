@@ -32,3 +32,6 @@ assert.equal(wealthy.state.industry.shipyard,1);assert.equal(wealthy.state.credi
 
 const fleet=new Genesis();Object.assign(fleet.state,{hull:5,credits:5000,industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:1},frontier:120});fleet.state.sites=fleet.state.sites.map(s=>({...s,ore:0}));fleet.state.ore=0;
 for(let i=0;i<300;i++)fleet.step();assert.ok(fleet.fleet.some(d=>d.role==='scout'));assert.ok(fleet.state.frontier>120);assert.ok(fleet.fleetMissions>0);assert.ok(fleet.expandedNodes>0);
+
+assert.ok(fleet.fleetInvestment>0);assert.ok(fleet.fleetExpenses>0);assert.ok(fleet.fleet.length<=12);assert.ok(fleet.state.sites.length<=12);
+assert.equal(new Set(fleet.fleet.filter(d=>d.phase==='travel').map(d=>d.site)).size,fleet.fleet.filter(d=>d.phase==='travel').length);
