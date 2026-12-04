@@ -42,39 +42,50 @@ export function plan(start:State,goal:(s:State)=>boolean,limit=400,allowed?:(nam
 const queue=[{s:start,p:[] as string[],cost:0}],seen=new Map<string,number>();seen.set(JSON.stringify(start),0);
 for(let i=0;i<limit&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);const n=queue.shift()!;if(diagnostics)diagnostics.expanded=(diagnostics.expanded??0)+1;if(goal(n.s))return n.p;for(const a of actions(n.s)){if(allowed&&!allowed(a.name))continue;const s=a.apply(n.s);if(!s)continue;const k=JSON.stringify(s),cost=n.cost+a.cost;if((seen.get(k)??Infinity)<=cost)continue;seen.set(k,cost);queue.push({s,p:[...n.p,a.name],cost});}}if(diagnostics)diagnostics.exhausted=queue.length>0;return null;
 }
-export type Drone={id:number;role:'miner'|'scout'|'merchant';due:number;site:number|null;missions:number;cargo:number};
+export type Drone={id:number;role:'miner'|'scout'|'merchant';due:number;site:number|null;missions:number;cargo:number;level:number;expenses:number;revenue:number;phase:'idle'|'travel'|'return'};
 export class Genesis{
-fleet:Drone[]=[];fleetDelivered=0;fleetMissions=0;
+fleet:Drone[]=[];fleetDelivered=0;fleetMissions=0;fleetExpenses=0;fleetRevenue=0;fleetInvestment=0;fleetDecision='';private fleetReview=0;
 private fleetStep(){
 let s=this.state;if(!s.industry.shipyard||s.danger)return;
-const available=s.sites.find(v=>v.ore!==null&&v.ore>0&&v.risk<0.8);
-const unknown=s.sites.find(v=>v.ore===null&&v.risk<0.8);
-const role:Drone['role']|null=!available&&!unknown?'scout':available?'miner':!this.fleet.some(d=>d.role==='scout')?'scout':null;
-if(s.location==='station'&&role&&this.fleet.length<6&&!this.fleet.some(d=>d.role===role)&&s.credits>=600){
-this.fleet.push({id:this.fleet.length+1,role,due:this.tick+8,site:null,missions:0,cargo:0});s={...s,credits:s.credits-300};this.note('Built '+role+' drone');this.pending=[];
-}
-if(s.location==='station'&&this.fleet.length<6&&!this.fleet.some(d=>d.role==='merchant')&&s.credits>=900&&s.industry.trade){
-this.fleet.push({id:this.fleet.length+1,role:'merchant',due:this.tick+12,site:null,missions:0,cargo:0});s={...s,credits:s.credits-400};this.note('Built merchant drone');this.pending=[];
+const pay=(d:Drone,n:number)=>{if(s.credits<n+4)return false;s={...s,credits:s.credits-n};d.expenses+=n;this.fleetExpenses+=n;return true;};
+if(this.tick>=this.fleetReview&&s.location==='station'){
+this.fleetReview=this.tick+100;
+const count=(role:Drone['role'])=>this.fleet.filter(d=>d.role===role).length;
+const deposits=s.sites.filter(v=>(v.ore??0)>0&&v.risk<0.8);
+const unknown=s.sites.filter(v=>v.ore===null&&v.risk<0.8).length;
+const ore=deposits.reduce((n,v)=>n+(v.ore??0),0);
+const miners=count('miner'),scouts=count('scout'),merchants=count('merchant');
+const candidates:{role:Drone['role'];score:number;cost:number}[]=[
+{role:'scout',score:s.frontier<4096&&scouts<3?(scouts===0?80:ore<20&&unknown===0?45:0):0,cost:300},
+{role:'miner',score:miners<6&&ore>=15&&s.cargo<hold(s)*0.6&&miners<Math.max(1,deposits.length)?70:0,cost:300},
+{role:'merchant',score:s.industry.trade&&merchants<4&&(merchants===0&&miners>0||s.cargo>hold(s)*0.7&&merchants<miners)?60:0,cost:400}];
+const best=candidates.sort((a,b)=>b.score-a.score)[0];
+const upgrade=this.fleet.find(d=>d.level<3&&d.missions>=20*d.level&&d.phase==='idle'&&d.role==='miner'&&s.cargo<hold(s)*0.5&&ore>30);
+this.fleetDecision='Hold capacity';
+if(upgrade&&s.credits>=1000+150*upgrade.level){const cost=150*upgrade.level;s={...s,credits:s.credits-cost};this.fleetInvestment+=cost;upgrade.level++;this.fleetDecision='Upgrade miner '+upgrade.id;}
+else if(best.score>0&&this.fleet.length<12&&s.credits>=best.cost+500){this.fleet.push({id:this.fleet.length+1,role:best.role,due:this.tick+8,site:null,missions:0,cargo:0,level:1,expenses:0,revenue:0,phase:'idle'});s={...s,credits:s.credits-best.cost};this.fleetInvestment+=best.cost;this.fleetDecision='Build '+best.role;this.note(this.fleetDecision);}
 }
 for(const d of this.fleet){
 if(d.due>this.tick)continue;
 d.due=this.tick+8;
 if(d.role==='scout'){
 const u=s.sites.find(v=>v.ore===null&&v.risk<0.8);
-if(u){const ore=u.id%4===0?0:30+(u.id*37)%91;s={...s,sites:replace(s,u.id,{ore}),ore:s.site===u.id?ore:s.ore};}
-else if(!s.sites.some(v=>v.risk<0.8&&(v.ore===null||(v.ore??0)>0))&&s.frontier<4096){const id=s.frontier;const keep=s.sites.filter(v=>v.id===s.site);s={...s,frontier:id+1,sites:[...keep,{id,distance:2+id%8,ore:null,risk:0}]};}
+if(u){if(!pay(d,2))continue;const ore=u.id%4===0?0:30+(u.id*37)%91;s={...s,sites:replace(s,u.id,{ore}),ore:s.site===u.id?ore:s.ore};}
+else if(s.frontier<4096&&s.sites.filter(v=>v.risk<0.8&&(v.ore===null||(v.ore??0)>0)).length<Math.max(2,this.fleet.filter(x=>x.role==='miner').length+1)){
+const keep=s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0||this.fleet.some(x=>x.site===v.id&&x.phase==='travel'));
+if(keep.length>=12||!pay(d,2))continue;const id=s.frontier;s={...s,frontier:id+1,sites:[...keep,{id,distance:2+id%8,ore:null,risk:0}]};}
 else continue;
 }else if(d.role==='miner'){
-if(d.cargo){if(s.location!=='station')continue;const n=Math.min(d.cargo,hold(s)-s.cargo);if(n<=0)continue;s={...s,cargo:s.cargo+n};d.cargo-=n;this.fleetDelivered+=n;}
-else{const v=s.sites.find(v=>(v.ore??0)>0&&v.risk<0.8);if(!v)continue;const n=Math.min(5,v.ore!);s={...s,sites:replace(s,v.id,{ore:v.ore!-n}),ore:s.site===v.id?v.ore!-n:s.ore};d.cargo=n;d.site=v.id;}
+if(d.phase==='return'){if(s.location!=='station')continue;const n=Math.min(d.cargo,hold(s)-s.cargo);if(n<=0)continue;s={...s,cargo:s.cargo+n};d.cargo-=n;this.fleetDelivered+=n;if(d.cargo===0){d.phase='idle';d.site=null;}}
+else if(d.phase==='travel'){const v=s.sites.find(v=>v.id===d.site);const n=v&&v.risk<0.8?Math.min(5+3*(d.level-1),v.ore??0):0;if(v&&n>0){s={...s,sites:replace(s,v.id,{ore:v.ore!-n}),ore:s.site===v.id?v.ore!-n:s.ore};d.cargo=n;d.phase='return';d.due=this.tick+v.distance+2;}else{d.phase='idle';d.site=null;} }
+else{if(s.cargo>=hold(s)*0.8)continue;const v=s.sites.filter(v=>(v.ore??0)>0&&v.risk<0.8&&!this.fleet.some(x=>x.phase==='travel'&&x.site===v.id)).sort((a,b)=>a.distance-b.distance)[0];if(!v||!pay(d,2+Math.ceil(v.distance/3)))continue;d.site=v.id;d.phase='travel';d.due=this.tick+v.distance+2;continue;}
 }else{
-if(s.location!=='station'||s.cargo<5)continue;const n=Math.min(5,s.cargo);s={...s,cargo:s.cargo-n,credits:s.credits+n*4};d.due=this.tick+12;
+if(s.location!=='station'||s.cargo<5||!pay(d,2))continue;const n=Math.min(5,s.cargo);s={...s,cargo:s.cargo-n,credits:s.credits+n*4};d.revenue+=n*4;this.fleetRevenue+=n*4;d.due=this.tick+12;
 }
 d.missions++;this.fleetMissions++;
 }
 if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
 }
-
 state:State={fuel:20,cargo:0,credits:4,ore:100,location:'station',danger:false,level:0,site:0,hull:0,industry:{warehouse:0,reactor:0,refinery:0,factory:0,trade:0,shipyard:0},materials:0,parts:0,frontier:12,modules:{tank:0,cargo:0,miner:0,engine:0},sites:Array.from({length:12},(_,id)=>({id,distance:2+id%5,ore:id===0?100:null,risk:0}))};
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
 private note(message:string){this.log.unshift(this.tick+': '+message);this.log.length=Math.min(100,this.log.length);}
