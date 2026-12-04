@@ -15,3 +15,9 @@ assert.equal(plan({...h.state,ore:0,cargo:0},s=>s.credits>100,10),null);
 console.log('Genesis tests passed');
 
 const trade=new Genesis();trade.state.cargo=1;trade.setDanger(true);trade.step();assert.equal(trade.state.cargo,0);
+
+const industry=new Genesis();industry.state.hull=1;industry.state.credits=500;
+for(let i=0;i<3;i++)industry.step();
+assert.equal(industry.state.industry.refinery,1);
+industry.state.cargo=4;industry.pending=[];industry.step();assert.ok(industry.state.materials>0||industry.state.industry.factory===1);
+const frontier=new Genesis();frontier.state.sites=frontier.state.sites.map(s=>({...s,ore:0}));frontier.state.ore=0;frontier.step();assert.equal(frontier.state.frontier,13);assert.ok(frontier.state.sites.length<=12);
