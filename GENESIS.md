@@ -15,3 +15,6 @@ Derived reservations protect ore, materials and parts at sale execution, includi
 
 ## 0.5 fleet prototype
 Scheduled subordinate scout, miner and merchant roles share the parent inventory and deposits. One unit per role, costs 300/300/400 credits, heuristic construction thresholds. Scout extends frontier to 4096; miner extracts five units and delivers on a later event when parent is docked; merchant sells five ore at base price. No independent GOAP, fuel accounting, travel geometry or market purchases for drones yet. Global danger pauses fleet. Planner telemetry accumulation corrected.
+
+## 0.6 organizational prototype
+Fleet review every 100 ticks when docked; heuristic capacity demand, 12-unit cap, 500-credit construction buffer, miner upgrades up to level 3. Mining assignments are exclusive among traveling drones, distance determines trip delay, extraction happens on arrival, delivery when docked. Operating costs abstract fuel and maintenance; scout and merchant operations remain simplified. Revenue counts direct merchant sales only, not indirect mining value. No independent drone GOAP. Profit optimization and retirement remain future work.
