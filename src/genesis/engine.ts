@@ -54,16 +54,16 @@ const cost=15000;s={...s,hull:6,credits:s.credits-cost,stationLevel:1,stationMod
 if(s.hull!==6)return;
 if(this.tick>=this.stationReview){
 this.stationReview=this.tick+200;const m=s.stationModules!;
-const candidates=[{key:'storage' as const,score:s.cargo>hold(s)*0.65?90:0},{key:'industry' as const,score:s.cargo>=20?80:0},{key:'trade' as const,score:s.materials>=10||s.parts>=5?75:0},{key:'shipyard' as const,score:this.fleet.length>=18?70:0}].filter(v=>m[v.key]<5).sort((a,b)=>b.score-a.score);
+const candidates=[{key:'storage' as const,score:s.cargo>hold(s)*0.65?90:0},{key:'industry' as const,score:s.cargo>=20?80:0},{key:'trade' as const,score:s.materials>=10||s.parts>=5?75:0},{key:'shipyard' as const,score:this.fleet.length>=18+Math.min(6,m.shipyard*2)&&m.shipyard<3?70:0}].filter(v=>m[v.key]<5).sort((a,b)=>b.score-a.score);
 const best=candidates[0];this.stationDecision='Hold infrastructure';
 if(best&&best.score>0){const cost=2500*(m[best.key]+1);if(s.credits>=cost+10000){s={...s,credits:s.credits-cost,stationLevel:(s.stationLevel??1)+1,stationModules:{...m,[best.key]:m[best.key]+1}};this.stationInvestment+=cost;this.stationDecision='Expand '+best.key;this.note(this.stationDecision);}}
 }
 const m=s.stationModules!;
 if(this.tick%4===0&&s.credits>=10){
-const n=Math.min(1+m.industry,Math.floor(s.cargo/2),40-s.materials);
+const n=Math.min(1+m.industry,Math.floor(s.cargo/2),40-s.materials,s.credits-4);
 if(n>0){s={...s,cargo:s.cargo-2*n,materials:s.materials+n,credits:s.credits-n};this.stationProduction+=n;}
 }
-if(this.tick%8===0&&s.materials>=2&&s.credits>=10){const n=Math.min(1+m.industry,Math.floor(s.materials/2),20-s.parts);if(n>0){s={...s,materials:s.materials-2*n,parts:s.parts+n,credits:s.credits-n};this.stationProduction+=n;}}
+if(this.tick%8===0&&s.materials>=2&&s.credits>=10){const n=Math.min(1+m.industry,Math.floor(s.materials/2),20-s.parts,s.credits-4);if(n>0){s={...s,materials:s.materials-2*n,parts:s.parts+n,credits:s.credits-n};this.stationProduction+=n;}}
 if(this.tick%12===0&&s.parts>0){const n=Math.min(s.parts,2+m.trade);const revenue=n*36;s={...s,parts:s.parts-n,credits:s.credits+revenue};this.stationSales+=revenue;}
 if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
 }
