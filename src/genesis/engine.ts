@@ -41,10 +41,10 @@ step(){this.tick++;let s=this.state;if(!s.danger&&s.location==='station'&&!s.sit
 const known=s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.sites.some(x=>x.ore===null&&x.risk<0.8);
 const target=nextIndustry(s);const saving=target!==undefined;const goals=[
 {name:'Industrial investment '+(target??''),score:target&&s.credits>=prices[target]+4&&(target!=='shipyard'||s.parts>=5)?95:0,test:(x:State)=>target!==undefined&&!!x.industry[target]},
-{name:'Produce shipyard components',score:target==='shipyard'&&s.parts<5&&!s.danger?80:0,test:(x:State)=>x.parts>s.parts},
+{name:'Produce shipyard components',score:target==='shipyard'&&s.parts<5&&!s.danger&&(s.materials>=2||s.cargo>=4)?80:0,test:(x:State)=>x.parts>s.parts},
 {name:'Refine ore',score:s.industry.refinery&&s.cargo>=2&&s.materials<40?85:0,test:(x:State)=>x.materials>s.materials},
 {name:'Manufacture components',score:s.industry.factory&&s.materials>=2&&s.parts<20?86:0,test:(x:State)=>x.parts>s.parts},
-{name:'Trade products',score:(s.materials>0||s.parts>0)&&!(target==='shipyard'&&s.parts<5&&s.credits>=5)?75:0,test:(x:State)=>x.credits>s.credits&&(x.materials<s.materials||x.parts<s.parts)},
+{name:'Trade products',score:(s.materials>0||s.parts>0)&&!(target==='shipyard'&&s.parts<5&&s.credits>=5&&s.materials>=2)?75:0,test:(x:State)=>x.credits>s.credits&&(x.materials<s.materials||x.parts<s.parts)},
 {name:'Safety',score:s.danger&&s.location==='belt'?1000:0,test:(x:State)=>x.location==='station'},
 {name:'Refuel',score:Math.min(90,(capacity(s)-s.fuel)*4),test:(x:State)=>x.fuel===capacity(x)},
 ...keys.map(k=>({name:'Upgrade '+k,score:(!saving||s.credits>=prices[target!]+moduleCost(s,k)+4)&&s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8:0,test:(x:State)=>x.modules[k]>s.modules[k]})),
@@ -55,6 +55,6 @@ const target=nextIndustry(s);const saving=target!==undefined;const goals=[
 if(!this.pending.length){this.goal='Idle';for(const g of goals){if(g.score<=0)continue;this.planningCalls++;const p=plan(s,g.test);if(p?.length){this.goal=g.name;this.pending=p;break;}}}
 const name=this.pending.shift();let next=actions(s).find(a=>a.name===name)?.apply(s);
 if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}this.state=next;this.reason='';this.note(this.goal+' / '+name);}
-else{this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo?'All accessible deposits exhausted or avoided':'No feasible plan within search budget';this.idleKey=key;this.note(this.reason);}
+else{this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':'No feasible plan within search budget';this.idleKey=key;this.note(this.reason);}
 }
 }
