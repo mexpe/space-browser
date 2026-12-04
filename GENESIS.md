@@ -18,3 +18,6 @@ Scheduled subordinate scout, miner and merchant roles share the parent inventory
 
 ## 0.6 organizational prototype
 Fleet review every 100 ticks when docked; heuristic capacity demand, 12-unit cap, 500-credit construction buffer, miner upgrades up to level 3. Mining assignments are exclusive among traveling drones, distance determines trip delay, extraction happens on arrival, delivery when docked. Operating costs abstract fuel and maintenance; scout and merchant operations remain simplified. Revenue counts direct merchant sales only, not indirect mining value. No independent drone GOAP. Profit optimization and retirement remain future work.
+
+## 0.7 station prototype
+S5 may convert permanently to S6 with shipyard, 25k credits, two miners, one scout and 1000 delivered ore. Conversion costs 15k, preserves identity and fleet, disables travel and ship upgrades, adds 80 cargo capacity. Station infrastructure review every 200 ticks: storage, industry, trade and shipyard modules based on demand, with 10k cash buffer. Scheduled batch refining, manufacturing and sales coexist with tactical actions. Fleet cap 18–24 depending on shipyard infrastructure. Specialization reflects installed modules; military/science and independent offspring not implemented. Thresholds provisional.
