@@ -62,10 +62,10 @@ d.due=this.tick+8;
 if(d.role==='scout'){
 const u=s.sites.find(v=>v.ore===null&&v.risk<0.8);
 if(u){const ore=u.id%4===0?0:30+(u.id*37)%91;s={...s,sites:replace(s,u.id,{ore}),ore:s.site===u.id?ore:s.ore};}
-else if(!s.sites.some(v=>v.ore===null||(v.ore??0)>0)&&s.frontier<4096){const id=s.frontier;const keep=s.sites.filter(v=>v.id===s.site);s={...s,frontier:id+1,sites:[...keep,{id,distance:2+id%8,ore:null,risk:0}]};}
+else if(!s.sites.some(v=>v.risk<0.8&&(v.ore===null||(v.ore??0)>0))&&s.frontier<4096){const id=s.frontier;const keep=s.sites.filter(v=>v.id===s.site);s={...s,frontier:id+1,sites:[...keep,{id,distance:2+id%8,ore:null,risk:0}]};}
 else continue;
 }else if(d.role==='miner'){
-if(d.cargo){const n=Math.min(d.cargo,hold(s)-s.cargo);if(n<=0)continue;s={...s,cargo:s.cargo+n};d.cargo-=n;this.fleetDelivered+=n;}
+if(d.cargo){if(s.location!=='station')continue;const n=Math.min(d.cargo,hold(s)-s.cargo);if(n<=0)continue;s={...s,cargo:s.cargo+n};d.cargo-=n;this.fleetDelivered+=n;}
 else{const v=s.sites.find(v=>(v.ore??0)>0&&v.risk<0.8);if(!v)continue;const n=Math.min(5,v.ore!);s={...s,sites:replace(s,v.id,{ore:v.ore!-n}),ore:s.site===v.id?v.ore!-n:s.ore};d.cargo=n;d.site=v.id;}
 }else{
 if(s.location!=='station'||s.cargo<5)continue;const n=Math.min(5,s.cargo);s={...s,cargo:s.cargo-n,credits:s.credits+n*4};d.due=this.tick+12;
