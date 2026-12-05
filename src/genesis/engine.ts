@@ -32,7 +32,7 @@ if(n>0){s={...s,cargo:s.cargo-2*n,materials:s.materials+n,credits:s.credits-n};t
 }
 if(this.tick%8===0&&s.materials>=2&&s.credits>=10){const n=Math.min(1+m.industry,Math.floor(s.materials/2),20-s.parts,s.credits-4);if(n>0){s={...s,materials:s.materials-2*n,parts:s.parts+n,credits:s.credits-n};this.stationProduction+=n;}}
 if(this.tick%12===0&&s.parts>0){const n=Math.min(s.parts,2+m.trade);const revenue=n*36;s={...s,parts:s.parts-n,credits:s.credits+revenue};this.stationSales+=revenue;}
-if(s!==this.state){this.state=s;this.skills.interrupt(this.tick);this.pending=[];this.idleKey='';}
+if(s!==this.state){this.state=s;if(this.pending.length&&!actions(s).find(a=>a.name===this.pending[0])?.apply(s)){this.skills.interrupt(this.tick);this.pending=[];}this.idleKey='';}
 }
 private fleetStep(){
 let s=this.state;if(!s.industry.shipyard||s.danger)return;
@@ -73,7 +73,7 @@ if(s.location!=='station'||s.cargo<5||!pay(d,2))continue;const n=Math.min(5,s.ca
 }
 d.missions++;this.fleetMissions++;
 }
-if(s!==this.state){this.state=s;this.skills.interrupt(this.tick);this.pending=[];this.idleKey='';}
+if(s!==this.state){this.state=s;if(this.pending.length&&!actions(s).find(a=>a.name===this.pending[0])?.apply(s)){this.skills.interrupt(this.tick);this.pending=[];}this.idleKey='';}
 }
 state:State=createPrimordialState();
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
@@ -88,7 +88,7 @@ if(!this.pending.length&&!urgent&&this.tick<this.nextDecision){this.decisionSkip
 if(!this.pending.length){this.decisionEvaluations++;this.nextDecision=this.tick+this.decisionInterval;if(urgent)this.wakeReason='Immediate safety';}
 
 const known=s.hull<6&&s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.hull<6&&s.sites.some(x=>x.ore===null&&x.risk<0.8);
-const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'Install '+target:s.hull<3?'Expand industrial capacity':'Grow economy';const saving=target!==undefined;const reserveParts=target==='shipyard';const goals=[
+const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'Install '+target:s.hull<3?'Expand industrial capacity':'Grow economy';const accessibleOre=s.sites.reduce((n,v)=>n+(v.risk<0.8?(v.ore??0):0),0);const investmentOpportunity=!s.danger&&s.hull<5&&s.credits>2000&&accessibleOre>30&&s.credits>20*moduleCost(s,'cargo');const saving=target!==undefined;const reserveParts=target==='shipyard';const goals=[
 {name:'Buy project parts',score:reserveParts&&s.parts<5&&s.credits>=249&&(!known&&!unknown||s.credits>=429)?96:0,test:(x:State)=>x.parts>s.parts},
 {name:'Buy project materials',score:reserveParts&&s.parts<5&&s.materials<2&&s.credits>=225&&!known&&!unknown?93:0,test:(x:State)=>x.materials>s.materials},
 {name:'Buy project ore',score:reserveParts&&s.parts<5&&s.cargo<2&&s.credits>=212&&!known&&!unknown?92:0,test:(x:State)=>x.cargo>s.cargo},
@@ -100,8 +100,8 @@ const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'
 {name:'Trade products',score:((s.materials>0&&(!reserveParts||s.parts>=5||s.credits<5))||(!reserveParts&&s.parts>0))?75:0,test:(x:State)=>x.credits>s.credits&&(x.materials<s.materials||x.parts<s.parts)},
 {name:'Safety',score:s.danger&&s.location==='belt'?1000:0,test:(x:State)=>x.location==='station'},
 {name:'Refuel',score:s.hull===6?0:Math.min(90,(capacity(s)-s.fuel)*4),test:(x:State)=>x.fuel===capacity(x)},
-...keys.map(k=>({name:'Upgrade '+k,score:s.hull<6&&(!saving||s.credits>=prices[target!]+moduleCost(s,k)+4)&&s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8:0,test:(x:State)=>x.modules[k]>s.modules[k]})),
-{name:'Expand hull',score:(!saving||s.credits>=prices[target!]+80*(s.hull+1)+4 )&&s.hull<5&&keys.reduce((a,k)=>a+s.modules[k],0)>=4*(s.hull+1)&&s.credits>=80*(s.hull+1)+4?85:0,test:(x:State)=>x.hull>s.hull},
+...keys.map(k=>({name:'Upgrade '+k,score:s.hull<6&&(!saving||s.credits>=prices[target!]+moduleCost(s,k)+4)&&s.modules[k]<s.hull+2&&s.credits>=moduleCost(s,k)+4?55+({tank:4,cargo:8,miner:12,engine:6}[k])-s.modules[k]*8+(investmentOpportunity?65:0):0,test:(x:State)=>x.modules[k]>s.modules[k]})),
+{name:'Expand hull',score:(!saving||s.credits>=prices[target!]+80*(s.hull+1)+4 )&&s.hull<5&&keys.reduce((a,k)=>a+s.modules[k],0)>=4*(s.hull+1)&&s.credits>=80*(s.hull+1)+4?(investmentOpportunity?120:85):0,test:(x:State)=>x.hull>s.hull},
 {name:'Earn credits',score:((!s.danger&&known)||s.cargo>0||s.materials>0||s.parts>0)?(reserveParts&&s.parts<5?40:45+s.cargo*5):0,test:(x:State)=>x.credits>=s.credits+4||(s.cargo>0&&x.cargo===0&&x.credits>s.credits)},
 {name:'Explore',score:!s.danger&&unknown?(known?15:65):0,test:(x:State)=>x.sites.some((v,i)=>v.ore!==null&&s.sites[i].ore===null)}
 ];if(!this.pending.length)this.learning.adjust(goals,this.tick,!s.danger&&s.fuel>=capacity(s)*.5&&s.credits>=20&&!reserveParts);goals.sort((a,b)=>b.score-a.score);this.scores=goals.map(({name,score})=>({name,score}));
@@ -122,6 +122,6 @@ return travel(n)||n===g.name;
 };const cached=this.skills.find(g.name,s,g.test,allowed,this.tick);if(cached){this.goal=g.name;this.pending=cached;break;}this.planningCalls++;const diagnostics={exhausted:false,expanded:0};const started=performance.now();const p=plan(s,g.test,400,allowed,diagnostics);this.planningMs+=performance.now()-started;this.expandedNodes+=diagnostics.expanded;this.searchExhausted||=diagnostics.exhausted;if(p?.length){this.goal=g.name;this.pending=p;this.skills.begin(g.name,p,s,this.tick);break;}}}
 const name=this.pending.shift();let next=actions(s).find(a=>a.name===name)?.apply(s);
 if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}const economicDelta=next.credits-s.credits+4*(next.cargo-s.cargo)+12*(next.materials-s.materials)+30*(next.parts-s.parts);this.learning.observe(this.goal,true,next.credits-s.credits,name==='Survey'?(next.ore>0?1:-.3):name?.startsWith('Upgrade')||name?.startsWith('Install')||name==='Expand hull'||name==='Refuel'?0.4:Math.max(-1,Math.min(1,economicDelta/12)),this.tick);this.skills.record(next,this.tick,this.pending.length===0);this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
-else{if(name){this.skills.interrupt(this.tick);this.learning.observe(this.goal,false,0,-1,this.tick);this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
+else{if(name){this.skills.interrupt(this.tick,true);this.learning.observe(this.goal,false,0,-1,this.tick);this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
 }
 }
