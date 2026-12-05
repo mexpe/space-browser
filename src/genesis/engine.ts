@@ -1,8 +1,8 @@
-import type {State} from './types';
-export type {State,Site} from './types';
-import {actions,capacity,hold,moduleCost,projectReserve,replace,current,keys,prices,nextIndustry} from './modules';
-export {capacity,hold,moduleCost,projectReserve} from './modules';
-import {createPrimordialState} from './organism';
+import type {State} from './types.ts';
+export type {State,Site} from './types.ts';
+import {actions,capacity,hold,moduleCost,projectReserve,replace,current,keys,prices,nextIndustry} from './modules.ts';
+export {capacity,hold,moduleCost,projectReserve} from './modules.ts';
+import {createPrimordialState} from './organism.ts';
 export function plan(start:State,goal:(s:State)=>boolean,limit=400,allowed?:(name:string)=>boolean,diagnostics?:{exhausted:boolean;expanded?:number}):string[]|null{
 const queue=[{s:start,p:[] as string[],cost:0}],seen=new Map<string,number>();seen.set(JSON.stringify(start),0);
 for(let i=0;i<limit&&queue.length;i++){queue.sort((a,b)=>a.cost-b.cost);const n=queue.shift()!;if(diagnostics)diagnostics.expanded=(diagnostics.expanded??0)+1;if(goal(n.s))return n.p;for(const a of actions(n.s)){if(allowed&&!allowed(a.name))continue;const s=a.apply(n.s);if(!s)continue;const k=JSON.stringify(s),cost=n.cost+a.cost;if((seen.get(k)??Infinity)<=cost)continue;seen.set(k,cost);queue.push({s,p:[...n.p,a.name],cost});}}if(diagnostics)diagnostics.exhausted=queue.length>0;return null;
