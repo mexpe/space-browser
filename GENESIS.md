@@ -24,3 +24,6 @@ S5 may convert permanently to S6 with shipyard, 25k credits, two miners, one sco
 
 ## 0.7.1 modular foundation
 Separate state types, primordial state factory and module/action catalog from the existing decision engine. Capability reporting is derived from state. Refining/manufacturing actions are registered only when installed; stationary entities omit travel actions. Existing progression rules and fleet/station scheduling remain for compatibility. No population, module removal or energy budget yet.
+
+## 0.7.2
+Adaptive replanning cadence: 1/2/4/12 ticks by hull class; threat changes, structural conversion and new survey signals wake the scheduler. Existing plans execute without cadence delay. Fleet and station operations retain their schedules. Telemetry counts new decision rounds and skipped ticks. Learning is not yet implemented.
