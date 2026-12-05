@@ -1,3 +1,4 @@
+import {Skills} from './skills.ts';
 import {Learning} from './learning.ts';
 import type {State} from './types.ts';
 export type {State,Site} from './types.ts';
@@ -31,7 +32,7 @@ if(n>0){s={...s,cargo:s.cargo-2*n,materials:s.materials+n,credits:s.credits-n};t
 }
 if(this.tick%8===0&&s.materials>=2&&s.credits>=10){const n=Math.min(1+m.industry,Math.floor(s.materials/2),20-s.parts,s.credits-4);if(n>0){s={...s,materials:s.materials-2*n,parts:s.parts+n,credits:s.credits-n};this.stationProduction+=n;}}
 if(this.tick%12===0&&s.parts>0){const n=Math.min(s.parts,2+m.trade);const revenue=n*36;s={...s,parts:s.parts-n,credits:s.credits+revenue};this.stationSales+=revenue;}
-if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
+if(s!==this.state){this.state=s;this.skills.interrupt(this.tick);this.pending=[];this.idleKey='';}
 }
 private fleetStep(){
 let s=this.state;if(!s.industry.shipyard||s.danger)return;
@@ -72,14 +73,14 @@ if(s.location!=='station'||s.cargo<5||!pay(d,2))continue;const n=Math.min(5,s.ca
 }
 d.missions++;this.fleetMissions++;
 }
-if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
+if(s!==this.state){this.state=s;this.skills.interrupt(this.tick);this.pending=[];this.idleKey='';}
 }
 state:State=createPrimordialState();
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
-learning=new Learning();
+learning=new Learning();skills=new Skills();
 decisionEvaluations=0;decisionSkipped=0;decisionInterval=1;nextDecision=0;wakeReason='Initial decision';
 private note(message:string){this.log.unshift(this.tick+': '+message);this.log.length=Math.min(100,this.log.length);}
-setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;this.state={...s,danger:value,sites:value&&s.location==='belt'?replace(s,s.site,{risk:Math.min(1,current(s).risk+0.4)}):s.sites};this.pending=[];this.idleKey='';this.nextDecision=0;this.wakeReason=value?'Threat detected':'Threat cleared';this.note(value?'Threat detected; memory updated if in belt':'Threat cleared');}
+setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;this.state={...s,danger:value,sites:value&&s.location==='belt'?replace(s,s.site,{risk:Math.min(1,current(s).risk+0.4)}):s.sites};this.skills.interrupt(this.tick);this.pending=[];this.idleKey='';this.nextDecision=0;this.wakeReason=value?'Threat detected':'Threat cleared';this.note(value?'Threat detected; memory updated if in belt':'Threat cleared');}
 step(){this.tick++;if(this.tick%100===0)this.learning.review(this.tick);const previousHull=this.state.hull;this.stationStep();this.fleetStep();let s=this.state;if(s.hull!==previousHull){this.nextDecision=0;this.wakeReason='Structure changed';}if(!s.danger&&s.location==='station'&&!s.sites.some(v=>v.risk<0.8&&(v.ore===null||v.ore>0))&&s.frontier<120){const id=s.frontier;s={...s,frontier:id+1,sites:[...s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0).slice(-11),{id,distance:2+id%8,ore:null,risk:0}]};this.state=s;this.pending=[];this.nextDecision=0;this.wakeReason='New survey signal';this.note('New survey signal '+id);}const key=JSON.stringify(s);if(this.idleKey===key&&(!this.searchExhausted||this.tick<this.retryAt)){this.decisionSkipped++;return;}
 this.decisionInterval=s.hull===6?12:s.hull>=4?4:s.hull>=2?2:1;
 const urgent=s.danger&&s.location==='belt';
@@ -104,7 +105,7 @@ const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'
 {name:'Earn credits',score:((!s.danger&&known)||s.cargo>0||s.materials>0||s.parts>0)?(reserveParts&&s.parts<5?40:45+s.cargo*5):0,test:(x:State)=>x.credits>=s.credits+4||(s.cargo>0&&x.cargo===0&&x.credits>s.credits)},
 {name:'Explore',score:!s.danger&&unknown?(known?15:65):0,test:(x:State)=>x.sites.some((v,i)=>v.ore!==null&&s.sites[i].ore===null)}
 ];if(!this.pending.length)this.learning.adjust(goals,this.tick,!s.danger&&s.fuel>=capacity(s)*.5&&s.credits>=20&&!reserveParts);goals.sort((a,b)=>b.score-a.score);this.scores=goals.map(({name,score})=>({name,score}));
-if(!this.pending.length){this.searchExhausted=false;this.goal='Idle';for(const g of goals){if(g.score<=0)continue;this.planningCalls++;const travel=(n:string)=>n.startsWith('Travel ')||n==='Return to station'||n==='Refuel';
+if(!this.pending.length){this.searchExhausted=false;this.goal='Idle';for(const g of goals){if(g.score<=0)continue;const travel=(n:string)=>n.startsWith('Travel ')||n==='Return to station'||n==='Refuel';
 const allowed=(n:string)=>{
 if(g.name==='Buy project parts')return travel(n)||n==='Buy parts';
 if(g.name==='Buy project materials')return travel(n)||n==='Buy materials';
@@ -118,9 +119,9 @@ if(g.name==='Trade products')return travel(n)||n==='Sell materials'||(!reservePa
 if(g.name==='Earn credits')return travel(n)||n==='Mine'||n==='Sell'||n==='Sell materials'||(!reserveParts&&n==='Sell parts');
 if(g.name.startsWith('Industrial investment'))return travel(n)||n==='Install '+target;
 return travel(n)||n===g.name;
-};const diagnostics={exhausted:false,expanded:0};const started=performance.now();const p=plan(s,g.test,400,allowed,diagnostics);this.planningMs+=performance.now()-started;this.expandedNodes+=diagnostics.expanded;this.searchExhausted||=diagnostics.exhausted;if(p?.length){this.goal=g.name;this.pending=p;break;}}}
+};const cached=this.skills.find(g.name,s,g.test,allowed,this.tick);if(cached){this.goal=g.name;this.pending=cached;break;}this.planningCalls++;const diagnostics={exhausted:false,expanded:0};const started=performance.now();const p=plan(s,g.test,400,allowed,diagnostics);this.planningMs+=performance.now()-started;this.expandedNodes+=diagnostics.expanded;this.searchExhausted||=diagnostics.exhausted;if(p?.length){this.goal=g.name;this.pending=p;this.skills.begin(g.name,p,s,this.tick);break;}}}
 const name=this.pending.shift();let next=actions(s).find(a=>a.name===name)?.apply(s);
-if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}this.learning.observe(this.goal,true,next.credits-s.credits,name==='Survey'?(next.ore>0?1:-.3):name==='Mine'||name==='Refine'||name==='Manufacture'||name?.startsWith('Sell')?1:name?.startsWith('Travel')||name==='Return to station'?0:.4,this.tick);this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
-else{if(name){this.learning.observe(this.goal,false,0,-1,this.tick);this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
+if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}const economicDelta=next.credits-s.credits+4*(next.cargo-s.cargo)+12*(next.materials-s.materials)+30*(next.parts-s.parts);this.learning.observe(this.goal,true,next.credits-s.credits,name==='Survey'?(next.ore>0?1:-.3):name?.startsWith('Upgrade')||name?.startsWith('Install')||name==='Expand hull'||name==='Refuel'?0.4:Math.max(-1,Math.min(1,economicDelta/12)),this.tick);this.skills.record(next,this.tick,this.pending.length===0);this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
+else{if(name){this.skills.interrupt(this.tick);this.learning.observe(this.goal,false,0,-1,this.tick);this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
 }
 }
