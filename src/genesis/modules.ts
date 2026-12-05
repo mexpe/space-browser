@@ -1,4 +1,4 @@
-import type {State,Site,Action} from './types';
+import type {State,Site,Action} from './types.ts';
 export const replace=(s:State,id:number,patch:Partial<Site>)=>s.sites.map(x=>x.id===id?{...x,...patch}:x);
 export const current=(s:State)=>s.sites.find(x=>x.id===s.site)!;
 export const capacity=(s:State)=>20+s.modules.tank*8;
@@ -24,8 +24,8 @@ export function actions(s:State):Action[]{return [
 {name:'Survey',cost:2,apply:x=>x.location==='belt'&&!x.danger&&current(x).ore===null&&x.fuel>distance(x,current(x))?{...x,fuel:x.fuel-1,sites:replace(x,x.site,{ore:0})}:null},
 {name:'Mine',cost:3,apply:x=>x.location==='belt'&&!x.danger&&x.ore>0&&x.cargo<hold(x)&&x.fuel>distance(x,current(x))?{...x,ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),cargo:x.cargo+Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner),fuel:x.fuel-1,sites:replace(x,x.site,{ore:x.ore-Math.min(x.ore,hold(x)-x.cargo,1+x.modules.miner)})}:null},
 ...industrial.map(k=>({name:'Install '+k,cost:3,apply:(x:State):State|null=>x.location==='station'&&eligible(x,k)&&x.credits>=prices[k]+4&&(k!=='shipyard'||x.parts>=5)?{...x,credits:x.credits-prices[k],parts:x.parts-(k==='shipyard'?5:0),industry:{...x.industry,[k]:1}}:null})),
-...(s.industry.refinery?[{name:'Refine',cost:2,apply:x=>x.location==='station'&&x.industry.refinery&&x.cargo>=2&&x.materials<40&&x.credits>=5?{...x,cargo:x.cargo-2,materials:x.materials+1,credits:x.credits-1}:null} as Action]:[]),
-...(s.industry.factory?[{name:'Manufacture',cost:2,apply:x=>x.location==='station'&&x.industry.factory&&x.materials>=2&&x.parts<20&&x.credits>=5?{...x,materials:x.materials-2,parts:x.parts+1,credits:x.credits-1}:null} as Action]:[]),
+...(s.industry.refinery?[{name:'Refine',cost:2,apply:(x:State)=>x.location==='station'&&x.industry.refinery&&x.cargo>=2&&x.materials<40&&x.credits>=5?{...x,cargo:x.cargo-2,materials:x.materials+1,credits:x.credits-1}:null} as Action]:[]),
+...(s.industry.factory?[{name:'Manufacture',cost:2,apply:(x:State)=>x.location==='station'&&x.industry.factory&&x.materials>=2&&x.parts<20&&x.credits>=5?{...x,materials:x.materials-2,parts:x.parts+1,credits:x.credits-1}:null} as Action]:[]),
 {name:'Sell materials',cost:1,apply:x=>{const n=x.materials-projectReserve(x).materials;return x.location==='station'&&n>0?{...x,credits:x.credits+n*(x.industry.trade?14:12),materials:x.materials-n}:null;}},
 {name:'Sell parts',cost:1,apply:x=>{const n=x.parts-projectReserve(x).parts;return x.location==='station'&&n>0?{...x,credits:x.credits+n*(x.industry.trade?36:30),parts:x.parts-n}:null;}},
 {name:'Sell',cost:1,apply:x=>{const n=x.cargo-projectReserve(x).ore;return x.location==='station'&&n>0?{...x,credits:x.credits+n*4,cargo:x.cargo-n}:null;}},
