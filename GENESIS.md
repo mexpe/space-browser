@@ -27,3 +27,6 @@ Separate state types, primordial state factory and module/action catalog from th
 
 ## 0.7.2
 Adaptive replanning cadence: 1/2/4/12 ticks by hull class; threat changes, structural conversion and new survey signals wake the scheduler. Existing plans execute without cadence delay. Fleet and station operations retain their schedules. Telemetry counts new decision rounds and skipped ticks. Learning is not yet implemented.
+
+## 0.7.3
+Bounded individual learning: 32 goal profiles, 64 sampled episodes, exponentially smoothed action rewards, preference adjustment ±12 every 100 ticks, inactivity decay, deterministic 5% eligible exploration. Rewards are heuristic action outcomes, not full strategy profit. Observatory learning tab and JSON diagnostics. No forced evolution boost.
