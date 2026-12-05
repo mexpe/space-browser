@@ -75,9 +75,15 @@ if(s!==this.state){this.state=s;this.pending=[];this.idleKey='';}
 }
 state:State=createPrimordialState();
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
+decisionEvaluations=0;decisionSkipped=0;decisionInterval=1;nextDecision=0;wakeReason='Initial decision';
 private note(message:string){this.log.unshift(this.tick+': '+message);this.log.length=Math.min(100,this.log.length);}
-setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;this.state={...s,danger:value,sites:value&&s.location==='belt'?replace(s,s.site,{risk:Math.min(1,current(s).risk+0.4)}):s.sites};this.pending=[];this.idleKey='';this.note(value?'Threat detected; memory updated if in belt':'Threat cleared');}
-step(){this.tick++;this.stationStep();this.fleetStep();let s=this.state;if(!s.danger&&s.location==='station'&&!s.sites.some(v=>v.risk<0.8&&(v.ore===null||v.ore>0))&&s.frontier<120){const id=s.frontier;s={...s,frontier:id+1,sites:[...s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0).slice(-11),{id,distance:2+id%8,ore:null,risk:0}]};this.state=s;this.pending=[];this.note('New survey signal '+id);}const key=JSON.stringify(s);if(this.idleKey===key&&(!this.searchExhausted||this.tick<this.retryAt))return;
+setDanger(value:boolean){if(value===this.state.danger)return;const s=this.state;this.state={...s,danger:value,sites:value&&s.location==='belt'?replace(s,s.site,{risk:Math.min(1,current(s).risk+0.4)}):s.sites};this.pending=[];this.idleKey='';this.nextDecision=0;this.wakeReason=value?'Threat detected':'Threat cleared';this.note(value?'Threat detected; memory updated if in belt':'Threat cleared');}
+step(){this.tick++;const previousHull=this.state.hull;this.stationStep();this.fleetStep();let s=this.state;if(s.hull!==previousHull){this.nextDecision=0;this.wakeReason='Structure changed';}if(!s.danger&&s.location==='station'&&!s.sites.some(v=>v.risk<0.8&&(v.ore===null||v.ore>0))&&s.frontier<120){const id=s.frontier;s={...s,frontier:id+1,sites:[...s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0).slice(-11),{id,distance:2+id%8,ore:null,risk:0}]};this.state=s;this.pending=[];this.nextDecision=0;this.wakeReason='New survey signal';this.note('New survey signal '+id);}const key=JSON.stringify(s);if(this.idleKey===key&&(!this.searchExhausted||this.tick<this.retryAt)){this.decisionSkipped++;return;}
+this.decisionInterval=s.hull===6?12:s.hull>=4?4:s.hull>=2?2:1;
+const urgent=s.danger&&s.location==='belt';
+if(!this.pending.length&&!urgent&&this.tick<this.nextDecision){this.decisionSkipped++;return;}
+if(!this.pending.length){this.decisionEvaluations++;this.nextDecision=this.tick+this.decisionInterval;if(urgent)this.wakeReason='Immediate safety';}
+
 const known=s.hull<6&&s.sites.some(x=>(x.ore??0)>0&&x.risk<0.8),unknown=s.hull<6&&s.sites.some(x=>x.ore===null&&x.risk<0.8);
 const target=nextIndustry(s);this.strategy=s.hull===6?'Operate station':target?'Install '+target:s.hull<3?'Expand industrial capacity':'Grow economy';const saving=target!==undefined;const reserveParts=target==='shipyard';const goals=[
 {name:'Buy project parts',score:reserveParts&&s.parts<5&&s.credits>=249&&(!known&&!unknown||s.credits>=429)?96:0,test:(x:State)=>x.parts>s.parts},
@@ -113,6 +119,6 @@ return travel(n)||n===g.name;
 };const diagnostics={exhausted:false,expanded:0};const started=performance.now();const p=plan(s,g.test,400,allowed,diagnostics);this.planningMs+=performance.now()-started;this.expandedNodes+=diagnostics.expanded;this.searchExhausted||=diagnostics.exhausted;if(p?.length){this.goal=g.name;this.pending=p;break;}}}
 const name=this.pending.shift();let next=actions(s).find(a=>a.name===name)?.apply(s);
 if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
-else{this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
+else{if(name){this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
 }
 }
