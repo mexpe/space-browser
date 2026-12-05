@@ -21,3 +21,6 @@ Fleet review every 100 ticks when docked; heuristic capacity demand, 12-unit cap
 
 ## 0.7 station prototype
 S5 may convert permanently to S6 with shipyard, 25k credits, two miners, one scout and 1000 delivered ore. Conversion costs 15k, preserves identity and fleet, disables travel and ship upgrades, adds 80 cargo capacity. Station infrastructure review every 200 ticks: storage, industry, trade and shipyard modules based on demand, with 10k cash buffer. Scheduled batch refining, manufacturing and sales coexist with tactical actions. Fleet cap 18–24 depending on shipyard infrastructure. Specialization reflects installed modules; military/science and independent offspring not implemented. Thresholds provisional.
+
+## 0.7.1 modular foundation
+Separate state types, primordial state factory and module/action catalog from the existing decision engine. Capability reporting is derived from state. Refining/manufacturing actions are registered only when installed; stationary entities omit travel actions. Existing progression rules and fleet/station scheduling remain for compatibility. No population, module removal or energy budget yet.
