@@ -1,0 +1,3 @@
+export type Site={id:number;distance:number;ore:number|null;risk:number};
+export type State={fuel:number;cargo:number;credits:number;ore:number;location:'station'|'belt';danger:boolean;level:number;site:number;sites:Site[];modules:{tank:number;cargo:number;miner:number;engine:number};hull:number;industry:{refinery:number;factory:number;warehouse:number;reactor:number;trade:number;shipyard:number};materials:number;parts:number;frontier:number;stationLevel?:number;stationModules?:{storage:number;industry:number;trade:number;shipyard:number}};
+export type Action={name:string;cost:number;apply:(s:State)=>State|null};
