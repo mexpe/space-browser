@@ -37,3 +37,7 @@ assert.ok(fleet.fleetInvestment>0);assert.ok(fleet.fleetExpenses>0);assert.ok(fl
 assert.equal(new Set(fleet.fleet.filter(d=>d.phase==='travel').map(d=>d.site)).size,fleet.fleet.filter(d=>d.phase==='travel').length);
 
 const station=new Genesis();Object.assign(station.state,{hull:5,credits:30000,industry:{warehouse:1,reactor:1,refinery:1,factory:1,trade:1,shipyard:1}});station.fleetDelivered=1000;station.fleet=[...['miner','miner','scout'].map((role,i)=>({id:i+1,role,due:100,site:null,missions:0,cargo:0,level:1,expenses:0,revenue:0,phase:'idle'}))];station.step();assert.equal(station.state.hull,6);assert.equal(station.stationInvestment,15000);assert.ok(hold(station.state)>=85);assert.equal(plan(station.state,s=>s.location==='belt',50),null);for(let i=0;i<500;i++){station.step();assert.equal(station.state.location,'station');assert.ok(station.state.credits>=0);assert.ok(station.state.cargo<=hold(station.state));}assert.equal(station.state.hull,6);
+
+import {createPrimordialState} from '../src/genesis/organism.ts';
+import {actions,installedCapabilities} from '../src/genesis/modules.ts';
+const a=createPrimordialState(),b=createPrimordialState();assert.deepEqual(a,b);a.modules.tank++;a.sites[0].ore=0;assert.equal(b.modules.tank,0);assert.equal(b.sites[0].ore,100);assert.ok(!actions(b).some(x=>x.name==='Refine'));b.industry.refinery=1;assert.ok(actions(b).some(x=>x.name==='Refine'));assert.ok(installedCapabilities(b).includes('refinery'));assert.ok(!actions(station.state).some(x=>x.name.startsWith('Travel ')));
