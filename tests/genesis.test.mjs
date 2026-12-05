@@ -41,3 +41,5 @@ const station=new Genesis();Object.assign(station.state,{hull:5,credits:30000,in
 import {createPrimordialState} from '../src/genesis/organism.ts';
 import {actions,installedCapabilities} from '../src/genesis/modules.ts';
 const a=createPrimordialState(),b=createPrimordialState();assert.deepEqual(a,b);a.modules.tank++;a.sites[0].ore=0;assert.equal(b.modules.tank,0);assert.equal(b.sites[0].ore,100);assert.ok(!actions(b).some(x=>x.name==='Refine'));b.industry.refinery=1;assert.ok(actions(b).some(x=>x.name==='Refine'));assert.ok(installedCapabilities(b).includes('refinery'));assert.ok(!actions(station.state).some(x=>x.name.startsWith('Travel ')));
+
+const adaptive=new Genesis();Object.assign(adaptive.state,{hull:6,stationModules:{storage:0,industry:0,trade:0,shipyard:0},credits:1000,cargo:10});for(let i=0;i<60;i++)adaptive.step();assert.equal(adaptive.decisionInterval,12);assert.ok(adaptive.decisionSkipped>0);assert.ok(adaptive.decisionEvaluations<60);adaptive.setDanger(true);assert.equal(adaptive.nextDecision,0);
