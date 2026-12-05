@@ -30,3 +30,6 @@ Adaptive replanning cadence: 1/2/4/12 ticks by hull class; threat changes, struc
 
 ## 0.7.3
 Bounded individual learning: 32 goal profiles, 64 sampled episodes, exponentially smoothed action rewards, preference adjustment ±12 every 100 ticks, inactivity decay, deterministic 5% eligible exploration. Rewards are heuristic action outcomes, not full strategy profit. Observatory learning tab and JSON diagnostics. No forced evolution boost.
+
+## 0.7.4
+Learned exact GOAP sequences (2–8 actions), five completed observations, 16 skills and 32 candidates. Replay checks current action availability, goal satisfaction and inventory-valued economic delta. No speculative state mutation. Rewards now use cash plus inventory value for ordinary actions. Exact site IDs are retained; no generalized skills yet. Observatory skill library.
