@@ -33,3 +33,6 @@ Bounded individual learning: 32 goal profiles, 64 sampled episodes, exponentiall
 
 ## 0.7.4
 Learned exact GOAP sequences (2–8 actions), five completed observations, 16 skills and 32 candidates. Replay checks current action availability, goal satisfaction and inventory-valued economic delta. No speculative state mutation. Rewards now use cash plus inventory value for ordinary actions. Exact site IDs are retained; no generalized skills yet. Observatory skill library.
+
+## 0.7.5
+Travel IDs abstracted into a site parameter in learned sequences. Replay binds up to four known productive safe sites, nearest first, and validates all actions and the goal. Generalization and validation counters exposed. Other parameter types and skill composition remain future work.
