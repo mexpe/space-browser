@@ -59,7 +59,7 @@ if(d.due>this.tick)continue;
 d.due=this.tick+8;
 if(d.role==='scout'){
 const u=s.sites.find(v=>v.ore===null&&v.risk<0.8);
-if(u){if(!pay(d,2))continue;const ore=u.id%4===0?0:30+(u.id*37)%91;s={...s,sites:replace(s,u.id,{ore}),ore:s.site===u.id?ore:s.ore};}
+if(u){if(!pay(d,2))continue;const ore=this.surveyOre(u.id);s={...s,sites:replace(s,u.id,{ore}),ore:s.site===u.id?ore:s.ore};}
 else if(s.frontier<4096&&s.sites.filter(v=>v.risk<0.8&&(v.ore===null||(v.ore??0)>0)).length<Math.max(2,this.fleet.filter(x=>x.role==='miner').length+1)){
 const keep=s.sites.filter(v=>v.id===s.site||v.ore===null||(v.ore??0)>0||this.fleet.some(x=>x.site===v.id&&x.phase==='travel'));
 if(keep.length>=12||!pay(d,2))continue;const id=s.frontier;s={...s,frontier:id+1,sites:[...keep,{id,distance:2+id%8,ore:null,risk:0}]};}
@@ -75,6 +75,7 @@ d.missions++;this.fleetMissions++;
 }
 if(s!==this.state){this.state=s;if(this.pending.length&&!actions(s).find(a=>a.name===this.pending[0])?.apply(s)){this.skills.interrupt(this.tick);this.pending=[];}this.idleKey='';}
 }
+surveyOre:(id:number)=>number=id=>id%4===0?0:30+(id*37)%91;
 state:State=createPrimordialState();
 tick=0;goal='';pending:string[]=[];scores:{name:string;score:number}[]=[];log:string[]=[];reason='';private idleKey='';planningCalls=0;expandedNodes=0;planningMs=0;strategy='';searchExhausted=false;private retryAt=0;
 learning=new Learning();skills=new Skills();
@@ -121,7 +122,7 @@ if(g.name.startsWith('Industrial investment'))return travel(n)||n==='Install '+t
 return travel(n)||n===g.name;
 };const cached=this.skills.find(g.name,s,g.test,allowed,this.tick);if(cached){this.goal=g.name;this.pending=cached;break;}this.planningCalls++;const diagnostics={exhausted:false,expanded:0};const started=performance.now();const p=plan(s,g.test,400,allowed,diagnostics);this.planningMs+=performance.now()-started;this.expandedNodes+=diagnostics.expanded;this.searchExhausted||=diagnostics.exhausted;if(p?.length){this.goal=g.name;this.pending=p;this.skills.begin(g.name,p,s,this.tick);break;}}}
 const name=this.pending.shift();let next=actions(s).find(a=>a.name===name)?.apply(s);
-if(next){if(name==='Survey'){const ore=s.site%4===0?0:30+(s.site*37)%91;next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}const economicDelta=next.credits-s.credits+4*(next.cargo-s.cargo)+12*(next.materials-s.materials)+30*(next.parts-s.parts);this.learning.observe(this.goal,true,next.credits-s.credits,name==='Survey'?(next.ore>0?1:-.3):name?.startsWith('Upgrade')||name?.startsWith('Install')||name==='Expand hull'||name==='Refuel'?0.4:Math.max(-1,Math.min(1,economicDelta/12)),this.tick);this.skills.record(next,this.tick,this.pending.length===0);this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
+if(next){if(name==='Survey'){const ore=this.surveyOre(s.site);next={...next,ore,sites:replace(next,s.site,{ore})};this.pending=[];this.note('Survey site '+s.site+': '+ore+' ore discovered');}const economicDelta=next.credits-s.credits+4*(next.cargo-s.cargo)+12*(next.materials-s.materials)+30*(next.parts-s.parts);this.learning.observe(this.goal,true,next.credits-s.credits,name==='Survey'?(next.ore>0?1:-.3):name?.startsWith('Upgrade')||name?.startsWith('Install')||name==='Expand hull'||name==='Refuel'?0.4:Math.max(-1,Math.min(1,economicDelta/12)),this.tick);this.skills.record(next,this.tick,this.pending.length===0);this.state=next;if(nextIndustry(next)!==target||name==='Mine'&&reserveParts||name==='Refine'&&reserveParts||name==='Manufacture'&&reserveParts)this.pending=[];this.reason='';this.note(this.goal+' / '+name);}
 else{if(name){this.skills.interrupt(this.tick,true);this.learning.observe(this.goal,false,0,-1,this.tick);this.nextDecision=0;this.wakeReason='Action invalidated';}this.pending=[];this.goal='Idle';this.reason=s.danger?'Waiting for threat to clear':!known&&!unknown&&!s.cargo&&!s.materials&&!s.parts?'All accessible deposits exhausted or avoided':this.searchExhausted?'Search budget exhausted; retry scheduled':'No feasible tactical plan';this.retryAt=this.tick+100;this.idleKey=key;this.note(this.reason);}
 }
 }
