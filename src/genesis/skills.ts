@@ -19,7 +19,7 @@ if(!k.id&&k.observations>=5&&k.meanValue>=0){this.candidates=this.candidates.fil
 }
 find(goal:string,s:State,test:(s:State)=>boolean,allowed:(n:string)=>boolean,tick:number):string[]|null{
 if(s.danger)return null;
-for(const k of this.library.filter(k=>k.goal===goal&&k.meanValue>=0).sort((a,b)=>b.last-a.last)){
+for(const k of this.library.filter(k=>k.goal===goal&&k.meanValue>=0&&!(s.hull===6&&k.steps.some(n=>n.startsWith('Travel ')||n==='Mine'||n==='Survey'||n==='Return to station'))).sort((a,b)=>b.last-a.last)){
 const parameterized=k.steps.includes('Travel $site');
 const targets=parameterized?s.sites.filter(v=>v.risk<0.8&&(goal==='Explore'?v.ore===null:(v.ore??0)>0)).sort((a,b)=>a.distance-b.distance).slice(0,4).map(v=>v.id):[null];
 for(const target of targets){const steps=k.steps.map(n=>n==='Travel $site'?'Travel '+target:n);let x=s;let valid=true;this.validationChecks++;
