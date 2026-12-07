@@ -12,7 +12,7 @@ el('run').onclick=()=>{running=!running;el('run').textContent=running?'Pausa':'A
 el('step').onclick=()=>{population.step();render();};
 el('reset').onclick=()=>{running=false;el('run').textContent='Avvia';population=new Population();g=population.agents[0].engine;history.length=0;danger.checked=false;render();};
 danger.onchange=()=>{g.setDanger(danger.checked);render();};
-setInterval(()=>{if(running){for(let i=0;i<Number(speed.value);i++)g.step();render();}},1000);
+setInterval(()=>{if(running){for(let i=0;i<Number(speed.value);i++)population.step();render();}},1000);
 
 function renderDashboard(){
  const s=g.state;
