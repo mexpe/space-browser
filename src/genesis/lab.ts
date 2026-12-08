@@ -169,5 +169,61 @@ if(spaceError){
  spatialSystem.disabled=true;
  put('spatialStatus','Sistema astronomico non valido');
 }
+// Accelerated runs use the same live simulation, yielding between bounded batches.
+const rapid=document.createElement('section');
+rapid.className='panel';
+rapid.innerHTML='<h2>Test rapido · V1.1</h2><div class="controls" id="rapidButtons"></div><progress id="rapidProgress" max="1" value="0"></progress><p id="rapidStatus" role="status">Pronto</p><button id="rapidStop" disabled>Interrompi</button> <button id="rapidCopy" disabled>Copia JSON sintetico</button> <button id="rapidDownload" disabled>Scarica JSON completo</button>';
+document.querySelector('.controls')!.after(rapid);
+let busy=false,stopRequested=false;
+let report:Record<string,unknown>|null=null;
+const clock=()=>universe?.tick??population.tick;
+const populations=()=>universe?universe.snapshot().systems.map(s=>({id:s.id,population:universe!.populationAt(s.id)!})):[{id:'laboratory',population}];
+function metrics(){
+ const systems=populations().map(({id,population:p})=>({id,tick:p.tick,count:p.count,births:p.births,deaths:p.deaths,peakCount:p.peakCount}));
+ return {tick:clock(),count:systems.reduce((n,s)=>n+s.count,0),births:systems.reduce((n,s)=>n+s.births,0),deaths:systems.reduce((n,s)=>n+s.deaths,0),systems,universe:universe?.snapshot()??null};
+}
+const rapidControls=()=>Array.from(document.querySelectorAll<HTMLInputElement|HTMLButtonElement|HTMLSelectElement>('#run,#step,#reset,#danger,#speed,#spatialSystem,#individualSelect,#rapidButtons button,#rapidCopy,#rapidDownload'));
+async function rapidRun(requested:number){
+ if(busy)return;
+ busy=true;stopRequested=false;running=false;put('run','Avvia');
+ const start=clock(),started=performance.now(),initial=metrics(),samples=[initial];
+ const interval=Math.max(1,Math.ceil(requested/100));
+ let next=start+interval;
+ const controls=rapidControls(),disabled=controls.map(c=>c.disabled);
+ controls.forEach(c=>c.disabled=true);
+ (el('rapidStop') as HTMLButtonElement).disabled=false;
+ const progress=el('rapidProgress') as HTMLProgressElement;
+ progress.max=requested;progress.value=0;
+ let failure:string|null=null;
+ try{
+  while(clock()-start<requested&&canAdvance()&&!stopRequested){
+   const deadline=performance.now()+12;
+   do{
+    advance();
+    if(clock()>=next){samples.push(metrics());next+=interval;}
+   }while(clock()-start<requested&&canAdvance()&&performance.now()<deadline);
+   progress.value=clock()-start;
+   put('rapidStatus',fmt(clock()-start)+' / '+fmt(requested)+' cicli');
+   await new Promise<void>(resolve=>setTimeout(resolve,0));
+  }
+ }catch(error){failure=String(error);}
+ finally{
+  const elapsedMs=performance.now()-started,executed=clock()-start,final=metrics();
+  report={schemaVersion:1,version:'1.1',mode:universe?'space':'laboratory',system:space?.systemId??null,requested,executed,startTick:start,endTick:clock(),elapsedMs,cyclesPerSecond:executed/Math.max(.001,elapsedMs/1000),reason:failure?'error':!canAdvance()?'extinction':stopRequested?'stopped':'completed',error:failure,initial,final,samples};
+  busy=false;controls.forEach((c,i)=>c.disabled=disabled[i]);
+  (el('rapidStop') as HTMLButtonElement).disabled=true;
+  (el('rapidCopy') as HTMLButtonElement).disabled=false;
+  (el('rapidDownload') as HTMLButtonElement).disabled=false;
+  render();
+  put('rapidStatus',fmt(executed)+' cicli · '+fmt(final.count)+' vivi · '+fmt(final.births)+' nascite · '+fmt(final.deaths)+' morti · '+(elapsedMs/1000).toFixed(2)+' s · '+String(report.reason));
+ }
+}
+for(const n of [1000,10000,50000,100000,1000000,10000000]){
+ const button=document.createElement('button');button.textContent=fmt(n)+' cicli';button.onclick=()=>void rapidRun(n);el('rapidButtons').append(button);
+}
+el('rapidStop').onclick=()=>{stopRequested=true;};
+el('rapidCopy').onclick=async()=>{if(!report)return;const {samples:_,...summary}=report;const json=JSON.stringify(summary,null,2);try{await navigator.clipboard.writeText(json);put('rapidStatus','JSON sintetico copiato');}catch{const area=document.createElement('textarea');area.value=json;rapid.append(area);area.select();}};
+el('rapidDownload').onclick=()=>{if(!report)return;const data={...report,populations:populations().map(({id,population:p})=>({id,snapshot:p.snapshot()}))};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='genesis-'+clock()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+el('reset').addEventListener('click',()=>{report=null;(el('rapidCopy') as HTMLButtonElement).disabled=true;(el('rapidDownload') as HTMLButtonElement).disabled=true;put('rapidStatus','Pronto');(el('rapidProgress') as HTMLProgressElement).value=0;});
 if(space)openSpatialView(space);
 render();
