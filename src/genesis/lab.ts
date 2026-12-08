@@ -1,23 +1,118 @@
 import {installedCapabilities} from './modules.ts';
 import {capacity,hold,moduleCost,projectReserve} from './engine';
 import {Population} from './population.ts';
-let population=new Population(),g=population.agents[0].engine,running=false;
+import {GenesisSpace,defaultSystemId} from './space.ts';
+import {GenesisUniverse} from './universe.ts';
+const query=new URLSearchParams(location.search);
+let space:GenesisSpace|undefined;
+let spaceError=false;
+if(query.has('space')||query.has('system')){
+ try{space=new GenesisSpace(query.get('system')||defaultSystemId);}
+ catch{spaceError=true;}
+}
+let universe=space?new GenesisUniverse(space):null;
+let population=universe?.initial??new Population();
+let g=population.agents[0].engine,running=false;
+const canAdvance=()=>universe?.running??population.count>0;
+const advance=()=>universe?universe.step():population.step();
+type SpaceView=ReturnType<typeof import('./space-view.ts')['createSpaceView']>;
+let spaceView:SpaceView|undefined;
+let viewGeneration=0;
+const historyLimit=128;
 const el=(id:string)=>document.getElementById(id)!;
 const danger=el('danger') as HTMLInputElement,speed=el('speed') as HTMLSelectElement;
+const spatialSystem=el('spatialSystem') as HTMLSelectElement;
+const individualSelect=el('individualSelect') as HTMLSelectElement;
 const history:{tick:number;credits:number}[]=[];
 const fmt=(n:number)=>n.toLocaleString('it-IT');
 const put=(id:string,v:unknown)=>{el(id).textContent=String(v);};
-function render(){const {sites,...state}=g.state;renderDashboard();el('state').textContent=JSON.stringify({tick:g.tick,population:population.snapshot(),...state,capabilities:installedCapabilities(g.state),fuelCapacity:capacity(g.state),cargoCapacity:hold(g.state),class:'S'+g.state.hull,upgradeCosts:Object.fromEntries((['tank','cargo','miner','engine'] as const).map(k=>[k,moduleCost(g.state,k)])),projectReserve:projectReserve(g.state),expandedNodes:g.expandedNodes,planningMs:Math.round(g.planningMs),stationSince:g.stationSince,stationInvestment:g.stationInvestment,stationDecision:g.stationDecision,stationProduction:g.stationProduction,stationSales:g.stationSales,stationSpecialization:g.state.hull===6?Object.entries(g.state.stationModules??{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k])=>k):[],fleetInvestment:g.fleetInvestment,fleetExpenses:g.fleetExpenses,fleetRevenue:g.fleetRevenue,fleetDecision:g.fleetDecision,fleet:g.fleet,fleetDelivered:g.fleetDelivered,fleetMissions:g.fleetMissions,strategy:g.strategy,searchExhausted:g.searchExhausted,goal:g.goal,reason:g.reason,planningCalls:g.planningCalls,decisionEvaluations:g.decisionEvaluations,decisionSkipped:g.decisionSkipped,decisionInterval:g.decisionInterval,nextDecision:g.nextDecision,wakeReason:g.wakeReason,learning:g.learning,skills:{interrupted:g.skills.interrupted,unavailable:g.skills.unavailable,library:g.skills.library,generalized:g.skills.generalized,validationChecks:g.skills.validationChecks,learned:g.skills.learned,reused:g.skills.reused,completed:g.skills.completed,rejected:g.skills.rejected,abandoned:g.skills.abandoned,events:g.skills.events}},null,2);el('scores').textContent=g.scores.map(s=>s.name+': '+s.score).join('\n');el('plan').textContent=g.pending.join(' → ')||'—';el('log').textContent=g.log.join('\n');el('memory').textContent=sites.map(s=>'Zona '+s.id+' · distanza '+s.distance+' · '+(s.ore===null?'Sconosciuta':s.ore+' minerali')+' · rischio '+Math.round(s.risk*100)+'%').join('\n');}
+function render(){if(!canAdvance()){running=false;el('run').textContent='Avvia';}
+ (el('run') as HTMLButtonElement).disabled=!canAdvance();
+ (el('step') as HTMLButtonElement).disabled=!canAdvance();
+ const {sites,...state}=g.state;const snapshot=population.snapshot(historyLimit);renderDashboard();renderPopulation(snapshot);spaceView?.update(snapshot);
+ if(snapshot.construction){
+  put('spatialConstruction',fmt(snapshot.construction.outposts.filter(outpost=>outpost.status==='active').length)+' avamposti attivi · '+
+   fmt(snapshot.construction.outposts.filter(outpost=>outpost.status==='building').length)+' cantieri · '+fmt(snapshot.construction.abandoned)+' abbandonati');
+ }
+ const colonies=universe?.snapshot();
+ if(colonies&&spatialSystem.options.length!==colonies.systems.length){
+  spatialSystem.replaceChildren(...colonies.systems.map(system=>new Option(system.id,system.id)));
+  spatialSystem.value=population.space?.systemId??'';
+ }
+ if(colonies)put('spatialColonies',fmt(colonies.systems.length)+' sistemi fondati · '+fmt(colonies.expeditions.length)+' spedizioni in viaggio · '+
+  fmt(colonies.count)+' agenti vivi'+(colonies.systems.length>1?' · '+colonies.systems.slice(1).map(system=>system.id+' ('+fmt(system.count)+')').join(' / '):''));el('state').textContent=JSON.stringify({tick:g.tick,population:snapshot,colonies,...state,capabilities:installedCapabilities(g.state),fuelCapacity:capacity(g.state),cargoCapacity:hold(g.state),class:'S'+g.state.hull,upgradeCosts:Object.fromEntries((['tank','cargo','miner','engine'] as const).map(k=>[k,moduleCost(g.state,k)])),projectReserve:projectReserve(g.state),expandedNodes:g.expandedNodes,planningMs:Math.round(g.planningMs),stationSince:g.stationSince,stationInvestment:g.stationInvestment,stationDecision:g.stationDecision,stationProduction:g.stationProduction,stationSales:g.stationSales,stationSpecialization:g.state.hull===6?Object.entries(g.state.stationModules??{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k])=>k):[],fleetInvestment:g.fleetInvestment,fleetExpenses:g.fleetExpenses,fleetRevenue:g.fleetRevenue,fleetDecision:g.fleetDecision,fleet:g.fleet,fleetDelivered:g.fleetDelivered,fleetMissions:g.fleetMissions,strategy:g.strategy,searchExhausted:g.searchExhausted,goal:g.goal,reason:g.reason,planningCalls:g.planningCalls,decisionEvaluations:g.decisionEvaluations,decisionSkipped:g.decisionSkipped,decisionInterval:g.decisionInterval,nextDecision:g.nextDecision,wakeReason:g.wakeReason,learning:g.learning,skills:{interrupted:g.skills.interrupted,unavailable:g.skills.unavailable,library:g.skills.library,generalized:g.skills.generalized,validationChecks:g.skills.validationChecks,learned:g.skills.learned,reused:g.skills.reused,completed:g.skills.completed,rejected:g.skills.rejected,abandoned:g.skills.abandoned,events:g.skills.events}},null,2);el('scores').textContent=g.scores.map(s=>s.name+': '+s.score).join('\n');el('plan').textContent=g.pending.join(' → ')||'—';el('log').textContent=g.log.join('\n');el('memory').textContent=sites.map(s=>'Zona '+s.id+' · distanza '+s.distance+' · '+(s.ore===null?'Sconosciuta':s.ore+' minerali')+' · rischio '+Math.round(s.risk*100)+'%').join('\n');}
 el('run').onclick=()=>{running=!running;el('run').textContent=running?'Pausa':'Avvia';put('status',running?'Simulazione attiva':'In pausa');};
-el('step').onclick=()=>{population.step();render();};
-el('reset').onclick=()=>{running=false;el('run').textContent='Avvia';population=new Population();g=population.agents[0].engine;history.length=0;danger.checked=false;render();};
+el('step').onclick=()=>{advance();render();};
+el('reset').onclick=()=>{running=false;el('run').textContent='Avvia';universe=space?new GenesisUniverse(space):null;choosePopulation(universe?.initial??new Population());};
 danger.onchange=()=>{g.setDanger(danger.checked);render();};
-setInterval(()=>{if(running){for(let i=0;i<Number(speed.value);i++)population.step();render();}},1000);
+setInterval(()=>{if(running){for(let i=0;i<Number(speed.value)&&canAdvance();i++)advance();render();}},1000);
+
+function renderPopulation(snapshot:ReturnType<Population['snapshot']>){
+ const selectedId=Number(individualSelect.value);
+ if(individualSelect.options.length!==snapshot.individuals.length||
+    snapshot.individuals.some((agent,index)=>individualSelect.options[index]?.value!==String(agent.id))){
+  individualSelect.replaceChildren(...snapshot.individuals.map(individual=>
+   new Option('GEN-'+String(individual.id).padStart(4,'0'),String(individual.id))
+  ));
+ }
+ const individual=snapshot.individuals.find(agent=>agent.id===selectedId)??snapshot.individuals[0];
+ individualSelect.value=String(individual.id);
+ const parent=individual.parent===null?'Fondatore':'Genitore GEN-'+String(individual.parent).padStart(4,'0');
+ put('individualLineage',parent+' · generazione '+individual.generation+' · nascita al ciclo '+fmt(individual.born));
+ const lifeStatus=individual.died===null?individual.integrity+'%':'Perso al ciclo '+fmt(individual.died);
+ put('individualIntegrity',lifeStatus+' · manutenzione '+fmt(individual.maintenanceSpent)+' Cr');
+ const inherited=Object.entries(individual.inheritedPreferences).map(([goal,bias])=>goal+' '+(bias>0?'+':'')+bias);
+ put('individualTraits','Robustezza '+individual.traits.durability+' · Esplorazione '+individual.traits.exploration+
+  ' · Competenze trasmesse '+individual.inheritedSkills+(inherited.length?' · Preferenze iniziali: '+inherited.join(', '):''));
+ const contacts=individual.contacts.map(contact=>'GEN-'+String(contact.id).padStart(4,'0')+
+  ' · S'+contact.hull+' · distanza '+fmt(contact.distance));
+ put('individualContacts',contacts.join(' / ')||'Nessun contatto nell’ultima scansione');
+ const specializationLabels={supplier:'Fornitura di minerale',processor:'Approvvigionamento industriale',survey:'Ricognizione'};
+ put('individualSpecialization',individual.specialization?specializationLabels[individual.specialization]:'Nessuna attività prevalente');
+ const organization=snapshot.society?.organizations?.groups.find(group=>group.id===individual.organization);
+ put('individualOrganization',(organization?'Gruppo '+fmt(organization.id)+' · '+fmt(organization.members.length)+' membri':'Nessun gruppo')+
+  ' · '+fmt(individual.culturalSkills)+' competenze ricevute');
+ const exchange=snapshot.society;
+ put('populationExchange',exchange?fmt(exchange.messagesSent)+' messaggi · '+fmt(exchange.informationReceived)+
+  ' informazioni ricevute · '+fmt(exchange.offersAccepted)+' scambi · '+fmt(exchange.oreTraded)+' minerali · '+
+  fmt(exchange.materialsTraded)+' materiali · '+fmt(exchange.partsTraded)+' componenti · '+
+  fmt(exchange.contestedOffers)+' offerte contese · '+fmt(exchange.cooperationEvents)+' interazioni ripetute o reciproche':'—');
+ const plan=individual.strategy;
+ const assessment=individual.strategicAssessment;
+ put('individualStrategy',[
+  plan?plan.milestone+' · '+fmt(plan.progress)+' / '+fmt(plan.target)+' · revisione entro '+fmt(plan.reviewAt):'Nessun traguardo',
+  individual.strategyReason,
+  fmt(individual.strategyCompleted)+' completati · '+fmt(individual.strategyDeferred)+' rinviati'
+ ].filter(Boolean).join(' · '));
+ put('individualAssessment',assessment?[
+  assessment.canSurvey?'Ricognizione raggiungibile':'Ricognizione fuori portata',
+  assessment.canRefine?'Raffinazione':'',
+  assessment.canManufacture?'Produzione componenti':'',
+  fmt(assessment.freeCargo)+' stiva libera',
+  fmt(assessment.liquidCredits)+' Cr disponibili'
+ ].filter(Boolean).join(' · '):'In attesa');
+ const memory=individual.longTermMemory;
+ const recent=memory.at(-1);
+ put('individualCognition',fmt(memory.length)+' attività ricordate · '+fmt(individual.composedSkills)+
+  ' piani composti su '+fmt(individual.compositionChecks)+' combinazioni verificate'+
+  (recent?' · Ultima attività: '+recent.activity+' ('+fmt(recent.samples)+' esiti)':''));
+ put('individualGoal',individual.goal||'In attesa');
+ put('individualLastAction',individual.lastAction
+  ? individual.lastAction.name+' · ciclo individuale '+fmt(individual.lastAction.tick)
+  : '—');
+ put('individualNextAction',individual.nextAction??'—');
+ const access=individual.miningAccess;
+ put('individualMiningAccess',[access.knownOre,access.safeOre,access.reachableShipOre].map(fmt).join(' / '));
+ put('individualReason',individual.reason||'—');
+ put('historyScope',snapshot.archivedNotShown?fmt(snapshot.archivedNotShown)+' individui precedenti conservati nell’archivio della simulazione':'');
+ put('populationSummary',JSON.stringify(snapshot,null,2));
+}
+individualSelect.onchange=()=>renderPopulation(population.snapshot(historyLimit));
 
 function renderDashboard(){
  const s=g.state;
- put('populationSummary',JSON.stringify(population.snapshot(),null,2));put('status',running?'Simulazione attiva':'In pausa');put('tick','Ciclo '+fmt(g.tick));put('class','S'+s.hull);
- put('specialization',s.hull===6?'Stazione · '+(Object.entries(s.stationModules??{}).filter(([,v])=>v>0).map(([k])=>k).join(' / ')||'non specializzata'):'Navicella · generazione 0');
+ put('status',!canAdvance()?'Estinzione':running?'Simulazione attiva':'In pausa');put('tick','Ciclo '+fmt(universe?.tick??population.tick));put('class','S'+s.hull);
+ put('specialization',s.hull===6?'Stazione · '+(Object.entries(s.stationModules??{}).filter(([,v])=>v>0).map(([k])=>k).join(' / ')||'non specializzata'):'Navicella · generazione '+fmt(population.agents[0].generation));
  put('credits',fmt(s.credits)+' Cr');put('fleetCount',g.fleet.length);put('materials',fmt(s.materials));put('parts',fmt(s.parts));
  for(const [id,value,max] of [['cargo',s.cargo,hold(s)],['fuel',s.fuel,capacity(s)]] as const){const bar=el(id+'Bar') as HTMLProgressElement;bar.max=max;bar.value=value;put(id+'Text',value+' / '+max);}
  put('goal',g.goal||'In attesa');put('strategy',g.strategy);put('reason',g.reason);
@@ -34,4 +129,45 @@ function renderDashboard(){
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));document.querySelectorAll<HTMLElement>('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);});
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('state').textContent??'');put('copyStatus',' Copiato');}catch{const range=document.createRange();range.selectNodeContents(el('state'));const selection=window.getSelection();selection?.removeAllRanges();selection?.addRange(range);put('copyStatus',' Selezionato: copia manualmente.');}};
 
+function openSpatialView(world:GenesisSpace){
+ const generation=++viewGeneration;
+ spaceView?.dispose();
+ spaceView=undefined;
+ el('spatialPanel').hidden=false;
+ el('systemMap').hidden=true;
+ put('spatialStatus',world.systemId+' · '+fmt(world.count)+' siti catalogati · epoca iniziale');
+ import('./space-view.ts').then(({createSpaceView})=>{
+  if(generation!==viewGeneration)return;
+  el('systemMap').hidden=false;
+  spaceView=createSpaceView(el('systemMap'),world);
+  spaceView.update(population.snapshot(historyLimit));
+ }).catch(()=>{
+  if(generation!==viewGeneration)return;
+  el('systemMap').hidden=true;
+  put('spatialStatus',world.systemId+' · mappa WebGL indisponibile; simulazione attiva');
+ });
+}
+function choosePopulation(next:Population){
+ const oldSpace=population.space;
+ population=next;
+ g=population.agents[0].engine;
+ history.length=0;
+ individualSelect.value='1';
+ danger.checked=g.state.danger;
+ if(population.space){
+  spatialSystem.value=population.space.systemId;
+  if(population.space!==oldSpace)openSpatialView(population.space);
+ }
+ render();
+}
+spatialSystem.onchange=()=>{
+ const selected=universe?.populationAt(spatialSystem.value);
+ if(selected)choosePopulation(selected);
+};
+if(spaceError){
+ el('spatialPanel').hidden=false;
+ spatialSystem.disabled=true;
+ put('spatialStatus','Sistema astronomico non valido');
+}
+if(space)openSpatialView(space);
 render();

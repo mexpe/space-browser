@@ -4,6 +4,8 @@ Independent experimental 3D space-sector simulator using Three.js, TypeScript an
 ## Run and verify
 Use Node.js 24: `npm ci`, `npm run dev`. `npm run build` checks TypeScript and builds `dist/`; `npm run preview` serves it. `npm test` executes every JavaScript/TypeScript regression suite. Optional legacy geographic validation requires Python and `python3 -m pip install -r scripts/requirements.txt`, then `python3 scripts/test-geography.py`.
 
+See the [environment and development guide](docs/ambiente-e-sviluppo.md) for the three entry points, the experimental preview release procedure and handoff between ChatGPT or Codex tasks.
+
 ## Sector and controls
 Defaults: five different geometric stations, 100 irregular instanced asteroids and 500 point ships. Deterministic XYZ station transit uses local spherical avoidance and swept movement checks. Rendering is aggregated; simulation runs fixed steps and points are interpolated. No terrain, combat, economy or ship collisions. Local avoidance can stall in crowded sectors; high entity counts can be expensive.
 

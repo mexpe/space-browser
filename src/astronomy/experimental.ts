@@ -70,6 +70,7 @@ let destination=destinations[0];
 const galaxyOrigin=new Vector3();
 const status=document.querySelector<HTMLDivElement>('#status')!;
 const details=document.querySelector<HTMLDivElement>('#stellar-details')!;
+const genesisSystemLink=document.querySelector<HTMLAnchorElement>('#genesis-system-link')!;
 const panelToggle=document.querySelector<HTMLButtonElement>('#panel-toggle')!;
 const panelContent=document.querySelector<HTMLElement>('#panel-content')!;
 panelToggle.onclick=()=>{panelContent.hidden=!panelContent.hidden;panelToggle.textContent=panelContent.hidden?'+ Navigation':'− Navigation';panelToggle.setAttribute('aria-expanded',String(!panelContent.hidden));};
@@ -158,6 +159,8 @@ function select(i:number){
  if(local)leave();
  selected=i;enter.disabled=false;
  const {system,star,physics}=generateSystem(catalog,s.region,s.system,morphology,destination);
+ genesisSystemLink.href='./genesis.html?system='+encodeURIComponent(system.id);
+ genesisSystemLink.hidden=false;
  marker.position.fromBufferAttribute(galaxy.points.geometry.getAttribute('position'),i);
  marker.visible=true;focus.disabled=false;systemApproach=false;pendingSystemPivot=true;controls.enablePan=false;
  status.textContent='Region '+s.region+' · System '+s.system;
@@ -188,7 +191,7 @@ function travel(index:number,shape?:GalaxyMorphology,preserve=false){
  morphologySelect.value=morphology;morphologySelect.disabled=index!==0;
  galaxyOrigin.copy(destinationVectors[index]);cosmic.setActive(index);
  galaxy.dispose();galaxy=new GalaxyRenderer(1477,1,morphology,destination);scene.add(galaxy.glow,galaxy.points);
- catalog=new Catalog(1477);details.hidden=true;selected=-1;marker.visible=false;focus.disabled=true;
+ catalog=new Catalog(1477);details.hidden=true;selected=-1;genesisSystemLink.hidden=true;marker.visible=false;focus.disabled=true;
  updateAppearance();updateDust();updateGlow();reset();
  if(preserve){camera.position.copy(observer.sub(galaxyOrigin));controls.target.copy(pivot.sub(galaxyOrigin));controls.update();}
  status.textContent='Galaxy '+index+' · '+morphology+' · '+galaxy.stars.length.toLocaleString()+' systems';
@@ -210,12 +213,12 @@ let lastTapTime=-Infinity,lastTapX=0,lastTapY=0;
 function releaseSystemPivot(){
  pendingSystemPivot=false;systemApproach=false;controls.enablePan=true;
  if(local){tracked=-1;target.value='-1';controls.minDistance=.02;return;}
- if(universe){cosmicTarget=-1;selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;
+ if(universe){cosmicTarget=-1;selected=-1;genesisSystemLink.hidden=true;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;
  const direction=camera.getWorldDirection(new Vector3());
  const distance=Math.max(1,camera.position.distanceTo(controls.target));
  controls.target.copy(camera.position).addScaledVector(direction,distance);
  controls.update();status.textContent='Universe · Free navigation';return;}
- selected=-1;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
+ selected=-1;genesisSystemLink.hidden=true;marker.visible=false;focus.disabled=true;enter.disabled=true;details.hidden=true;controls.enablePan=true;status.textContent='Galaxy · Free navigation';
 }
 const pickVector=new Vector3();
 function* projectedStars(rect:DOMRect){
